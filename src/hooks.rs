@@ -23,8 +23,36 @@ pub enum HookError {
     Io(String),
 }
 
-fn shim(name: &str) -> String {
-    format!("#!/bin/sh\n{MARKER}\nexec rask hook run {name} \"$@\"\n")
+/// The hook script. Git runs hooks from the repository root, so when `rask.kdl` lives in a
+/// subdirectory the script first changes into it (`config_dir` is relative to the root).
+fn shim(name: &str, config_dir: &Path) -> String {
+    let cd = if config_dir.as_os_str().is_empty() {
+        String::new()
+    } else {
+        format!(
+            "cd {} || exit 1\n",
+            shell_words::quote(&config_dir.to_string_lossy())
+        )
+    };
+    format!("#!/bin/sh\n{MARKER}\n{cd}exec rask hook run {name} \"$@\"\n")
+}
+
+/// `root` relative to the top of the git working tree.
+fn dir_in_repo(root: &Path) -> Result<PathBuf, HookError> {
+    let out = Command::new("git")
+        .args(["rev-parse", "--show-toplevel"])
+        .current_dir(root)
+        .output()
+        .map_err(|e| HookError::Io(format!("cannot run git: {e}")))?;
+    if !out.status.success() {
+        return Err(HookError::NotGitRepo);
+    }
+    let top = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+    let canon = |p: &Path| p.canonicalize().map_err(|e| HookError::Io(e.to_string()));
+    Ok(canon(root)?
+        .strip_prefix(canon(&top)?)
+        .map(Path::to_path_buf)
+        .unwrap_or_default())
 }
 
 /// Path git uses for hook `name`, honoring `core.hooksPath` and worktrees.
@@ -48,6 +76,7 @@ fn hook_path(root: &Path, name: &str) -> Result<PathBuf, HookError> {
 /// Writes a shim for every hook in `config`; returns the paths written.
 pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>, HookError> {
     let io = |e: std::io::Error| HookError::Io(e.to_string());
+    let config_dir = dir_in_repo(root)?;
     let mut targets = Vec::new();
     for hook in &config.hooks {
         let path = hook_path(root, &hook.name)?;
@@ -57,7 +86,7 @@ pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>
         {
             return Err(HookError::Refused(path));
         }
-        targets.push((path, shim(&hook.name)));
+        targets.push((path, shim(&hook.name, &config_dir)));
     }
     let mut written = Vec::new();
     for (path, content) in targets {
@@ -77,7 +106,8 @@ pub fn staged_matches(root: &Path, glob: &str) -> Result<bool, HookError> {
         .map_err(|e| HookError::Io(format!("invalid glob `{glob}`: {e}")))?
         .compile_matcher();
     let out = Command::new("git")
-        .args(["diff", "--cached", "--name-only"])
+        // `--relative`: paths relative to the config's directory, limited to files under it.
+        .args(["diff", "--cached", "--name-only", "--relative"])
         .current_dir(root)
         .output()
         .map_err(|e| HookError::Io(format!("cannot run git: {e}")))?;

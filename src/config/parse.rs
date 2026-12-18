@@ -90,6 +90,9 @@ impl Cx {
 
     fn hook(&self, node: &KdlNode) -> Result<Hook> {
         let name = self.name_arg(node)?;
+        if !GIT_HOOKS.contains(&name.as_str()) {
+            return Err(self.err(format!("unknown git hook `{name}`"), node.span()));
+        }
         let mut parallel = false;
         for entry in node.entries() {
             match entry.name().map(|n| n.value()) {
@@ -583,6 +586,38 @@ impl Cx {
         }
     }
 }
+
+/// Hook names git invokes (githooks(5)).
+const GIT_HOOKS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
 
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
     node.children().into_iter().flat_map(|d| d.nodes())

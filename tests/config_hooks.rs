@@ -78,3 +78,12 @@ fn discover_returns_none_without_config() {
     let dir = tempfile::tempdir().unwrap();
     assert!(discover(dir.path()).is_none());
 }
+
+#[test]
+fn rejects_unknown_git_hook_name() {
+    assert!(
+        err("task a { run \"x\" }\nhook pre_commit { task a }")
+            .message
+            .contains("unknown git hook `pre_commit`")
+    );
+}

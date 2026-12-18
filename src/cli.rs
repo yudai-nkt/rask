@@ -79,7 +79,12 @@ enum HooksCommand {
 #[derive(Subcommand)]
 enum HookCommand {
     /// Run the named hook
-    Run { name: String },
+    Run {
+        name: String,
+        /// Arguments git passes to the hook (accepted and ignored)
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, hide = true)]
+        git_args: Vec<String>,
+    },
 }
 
 /// Runs rask with `args` (excluding the program name) and returns the process exit code.
@@ -152,7 +157,7 @@ fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
             0
         }),
         BuiltinCommand::Hook {
-            command: HookCommand::Run { name },
+            command: HookCommand::Run { name, .. },
         } => hooks::run_hook(config, root, &name),
     };
     result.unwrap_or_else(|e| {
