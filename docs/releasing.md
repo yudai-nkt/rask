@@ -39,4 +39,5 @@ first version is published by hand.
 If `check` or a build fails, nothing has been released yet: fix it on `main`, delete the tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`), and tag again.
 If only the `crates.io` job fails, the GitHub Release already exists: fix the cause
-(e.g. the trusted publisher settings) and re-run that job.
+(e.g. the trusted publisher settings) and re-run the workflow. Re-runs are safe: an
+existing release gets its assets re-uploaded, and an existing crate version is skipped.
