@@ -133,8 +133,7 @@ fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
             })
         }
         BuiltinCommand::Hook { command: HookCommand::Run { name } } => {
-            eprintln!("rask: hook run is not implemented yet ({name})");
-            Ok(2)
+            hooks::run_hook(config, root, &name)
         }
     };
     result.unwrap_or_else(|e| {

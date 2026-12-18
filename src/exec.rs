@@ -31,3 +31,30 @@ pub fn run_sequence(cmds: &[String], cwd: &Path) -> io::Result<i32> {
     }
     Ok(0)
 }
+
+/// Runs `cmd` with stdout and stderr merged into one captured buffer.
+pub fn run_captured(cmd: &str, cwd: &Path) -> io::Result<(i32, Vec<u8>)> {
+    let (mut reader, writer) = io::pipe()?;
+    let mut child = {
+        let mut command = shell(cmd, cwd);
+        command.stdin(std::process::Stdio::null()).stdout(writer.try_clone()?).stderr(writer);
+        command.spawn()?
+        // `command` (holding the write ends) is dropped here, so the read below sees EOF.
+    };
+    let mut output = Vec::new();
+    io::Read::read_to_end(&mut reader, &mut output)?;
+    Ok((exit_code(child.wait()?), output))
+}
+
+/// Like [`run_sequence`], capturing the combined output of every command that ran.
+pub fn run_sequence_captured(cmds: &[String], cwd: &Path) -> io::Result<(i32, Vec<u8>)> {
+    let mut all = Vec::new();
+    for cmd in cmds {
+        let (code, output) = run_captured(cmd, cwd)?;
+        all.extend(output);
+        if code != 0 {
+            return Ok((code, all));
+        }
+    }
+    Ok((0, all))
+}
