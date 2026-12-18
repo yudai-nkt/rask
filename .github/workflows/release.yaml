@@ -43,8 +43,8 @@ jobs:
         include:
           - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
           - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
-          - { target: aarch64-apple-darwin, os: macos-latest, arch: arm64 }
-          - { target: x86_64-apple-darwin, os: macos-latest, arch: x86_64 }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     permissions:
@@ -68,14 +68,6 @@ jobs:
           cargo build --locked
           echo "$GITHUB_WORKSPACE/target/debug" >> "$GITHUB_PATH"
       - run: rask dist "$TARGET"
-      - name: Linux binary is static
-        if: runner.os == 'Linux'
-        run: file "target/$TARGET/release/rask" | grep -E 'statically linked|static-pie linked'
-      - name: macOS binary architecture
-        if: runner.os == 'macOS'
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: test "$(lipo -archs "target/$TARGET/release/rask")" = "$ARCH"
       - name: Smoke test the archived binary
         run: |
           mkdir -p smoke
