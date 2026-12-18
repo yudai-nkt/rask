@@ -6,7 +6,7 @@ use clap::Parser;
 
 use crate::config::{self, Config};
 use crate::invocation::{self, UsageError};
-use crate::{exec, render};
+use crate::{exec, listing, render};
 
 /// What the binary knows about its surroundings.
 pub struct Env {
@@ -60,6 +60,11 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
     let root = path.parent().unwrap_or(Path::new(".")).to_path_buf();
 
     let Some((name, task_args)) = cli.rest.split_first() else {
+        if cli.no_interactive || !env.interactive {
+            let json = serde_json::to_string_pretty(&listing::listing(&config)).expect("JSON");
+            eprintln!("{json}");
+            return 2;
+        }
         eprintln!("rask: no task given");
         return 2;
     };
