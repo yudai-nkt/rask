@@ -185,9 +185,11 @@ supported in v1. `upon` is the author's candidate if an engine is ever added; pa
 
 - `rask <task> [args...] [--flag] [--option value]...` runs a task (no `run` subcommand;
   this is a deliberate ergonomic point).
-- rask's own subcommands (hooks, init, ...) must never collide with task names now or in
-  future releases. **Mechanism undecided** (author's call), e.g. reserving a prefix/sigil
-  for built-ins, or letting tasks win and offering an alternate spelling for built-ins.
+- rask's own commands are ordinary subcommands (`rask init`, `rask hooks install`, ...).
+  When a task name collides with a built-in (decided by the author):
+  - `rask <name>` prints a warning to stderr and runs the **built-in**;
+  - the global `--task` option forces task resolution: `rask --task <name>`.
+  - The behavior may later differ between humans and agents.
 - `rask` with no task:
   - **Human (TTY):** interactive UI — pick a task, then fill in its inputs.
   - **Agent / non-TTY:** print the task list as JSON to **stderr** and exit non-zero.
@@ -236,12 +238,14 @@ built last.
   non-zero if any failed.
 - `changed` is evaluated against staged files (`git diff --cached --name-only`); in v1 it
   is only meaningful for `pre-commit`, and using it on other hooks is a config error.
+- Hooks always resolve their `task` entries as tasks (never built-ins).
+- In the agent JSON listing, a task whose name collides with a built-in shows its
+  invocation with `--task`.
 - `rask hooks install` refuses to overwrite an existing non-rask hook without `--force`.
 - Config errors are reported with source spans (via the `kdl` crate's miette diagnostics).
 
 ## Open (author's call)
 
-- How built-in subcommands avoid colliding with task names.
 - Whether scaffolding's two modes share one subcommand.
 - crates.io crate name (binary is `rask`).
 
