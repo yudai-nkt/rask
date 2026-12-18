@@ -72,6 +72,29 @@ pub enum DefaultValue {
 #[derive(Debug, Clone)]
 pub struct Run {
     pub base: String,
+    pub pieces: Vec<Piece>,
+}
+
+/// One `opt` or `pos` child of `run`, appended to the command in written order.
+#[derive(Debug, Clone)]
+pub struct Piece {
+    pub kind: PieceKind,
+    pub values: Vec<PieceValue>,
+    /// `if=<flag>`: the piece is included only when that flag is set.
+    pub cond: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PieceKind {
+    Opt,
+    Pos,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PieceValue {
+    Literal(String),
+    /// `(var)<name>`: a reference to an option or arg.
+    Var(String),
 }
 
 #[derive(Debug, Clone)]

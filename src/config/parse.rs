@@ -4,7 +4,8 @@ use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
 use super::{
-    Config, ConfigError, DefaultValue, Hook, Input, InputKind, Run, Task, ValueSpec, ValueType,
+    Config, ConfigError, DefaultValue, Hook, Input, InputKind, Piece, PieceKind, PieceValue, Run,
+    Task, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -64,6 +65,7 @@ impl Cx {
     fn task(&self, node: &KdlNode) -> Result<Task> {
         let name = self.name_arg(node)?;
         let mut task = Task { name, desc: self.desc(node)?, inputs: Vec::new(), runs: Vec::new() };
+        let mut runs = Vec::new();
         for child in children(node) {
             match child.name().value() {
                 "flag" | "option" | "arg" => {
@@ -79,7 +81,10 @@ impl Cx {
                     }
                     task.inputs.push(input);
                 }
-                "run" => task.runs.push(self.run(child)?),
+                "run" => {
+                    runs.push(child);
+                    task.runs.push(self.run(child)?);
+                }
                 other => {
                     return Err(self.err(
                         format!(
@@ -92,6 +97,9 @@ impl Cx {
         }
         if task.runs.is_empty() {
             return Err(self.err(format!("task `{}` has no `run`", task.name), node.span()));
+        }
+        for run in runs {
+            self.check_references(&task, run)?;
         }
         Ok(task)
     }
@@ -243,13 +251,104 @@ impl Cx {
     }
 
     fn run(&self, node: &KdlNode) -> Result<Run> {
-        let base = node
-            .entries()
-            .iter()
-            .find(|e| e.name().is_none())
+        let mut args = node.entries().iter().filter(|e| e.name().is_none());
+        let base = args
+            .next()
             .and_then(|e| e.value().as_string())
             .ok_or_else(|| self.err("`run` needs a command string", node.span()))?;
-        Ok(Run { base: base.to_string() })
+        if let Some(extra) = args.next() {
+            return Err(self.err("`run` takes one command string", extra.span()));
+        }
+        if let Some(prop) = node.entries().iter().find(|e| e.name().is_some()) {
+            return Err(self.err("`run` takes no properties", prop.span()));
+        }
+        let pieces = children(node).map(|c| self.piece(c)).collect::<Result<_>>()?;
+        Ok(Run { base: base.to_string(), pieces })
+    }
+
+    fn piece(&self, node: &KdlNode) -> Result<Piece> {
+        let kind = match node.name().value() {
+            "opt" => PieceKind::Opt,
+            "pos" => PieceKind::Pos,
+            other => {
+                let mut e = self.err(
+                    format!("unknown node `{other}` in `run`; expected `opt` or `pos`"),
+                    node.span(),
+                );
+                e.help = match other {
+                    "option" | "flag" => Some("did you mean `opt`?".to_string()),
+                    "arg" | "positional" => Some("did you mean `pos`?".to_string()),
+                    _ => None,
+                };
+                return Err(e);
+            }
+        };
+        let mut values = Vec::new();
+        let mut cond = None;
+        for entry in node.entries() {
+            if let Some(key) = entry.name() {
+                if key.value() != "if" {
+                    return Err(self.err(format!("unknown property `{}`", key.value()), entry.span()));
+                }
+                let flag = entry
+                    .value()
+                    .as_string()
+                    .ok_or_else(|| self.err("`if` must name a flag", entry.span()))?;
+                cond = Some(flag.to_string());
+                continue;
+            }
+            let text = match entry.value() {
+                KdlValue::String(s) => s.clone(),
+                KdlValue::Integer(i) => i.to_string(),
+                _ => return Err(self.err("expected a string or int", entry.span())),
+            };
+            values.push(match entry.ty().map(|t| t.value()) {
+                None => PieceValue::Literal(text),
+                Some("var") => PieceValue::Var(text),
+                Some(other) => {
+                    return Err(self.err(
+                        format!("unknown annotation `({other})`; expected `(var)`"),
+                        entry.span(),
+                    ));
+                }
+            });
+        }
+        if values.is_empty() {
+            return Err(self.err(format!("`{}` needs at least one value", node.name().value()), node.span()));
+        }
+        Ok(Piece { kind, values, cond })
+    }
+
+    /// `(var)` must name an option or arg, and `if=` must name a flag, of this task.
+    fn check_references(&self, task: &Task, run: &KdlNode) -> Result<()> {
+        for piece in children(run) {
+            for entry in piece.entries() {
+                if entry.name().is_some_and(|n| n.value() == "if") {
+                    let name = entry.value().as_string().unwrap_or_default();
+                    if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
+                        return Err(self.err(format!("`if={name}` must name a flag"), entry.span()));
+                    }
+                } else if entry.ty().is_some_and(|t| t.value() == "var") {
+                    let name = entry.value().as_string().unwrap_or_default();
+                    match task.input(name) {
+                        None => {
+                            return Err(self.err(
+                                format!("`(var){name}` does not refer to a declared option or arg"),
+                                entry.span(),
+                            ));
+                        }
+                        Some(i) if i.kind == InputKind::Flag => {
+                            return Err(self.err(
+                                format!("flag `{name}` cannot be used as a value; use `if={name}`"),
+                                entry.span(),
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// The node's first argument, which must be a string.
