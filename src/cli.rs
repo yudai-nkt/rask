@@ -2,11 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-use clap::Parser;
+use clap::{Parser, Subcommand};
 
 use crate::config::{self, Config};
 use crate::invocation::{self, UsageError};
-use crate::{exec, listing, render};
+use crate::{exec, hooks, listing, render};
+
+/// Names that `rask <name>` resolves to a built-in command rather than a task.
+pub const BUILTINS: &[&str] = &["hooks", "hook"];
 
 /// What the binary knows about its surroundings.
 pub struct Env {
@@ -35,6 +38,44 @@ struct Cli {
     /// Task (or built-in command) and its arguments
     #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "TASK")]
     rest: Vec<String>,
+}
+
+/// Built-in commands, parsed from the words after the global options.
+#[derive(Parser)]
+#[command(name = "rask", no_binary_name = true)]
+struct Builtin {
+    #[command(subcommand)]
+    command: BuiltinCommand,
+}
+
+#[derive(Subcommand)]
+enum BuiltinCommand {
+    /// Manage git hook shims
+    Hooks {
+        #[command(subcommand)]
+        command: HooksCommand,
+    },
+    /// Run a hook defined in rask.kdl
+    Hook {
+        #[command(subcommand)]
+        command: HookCommand,
+    },
+}
+
+#[derive(Subcommand)]
+enum HooksCommand {
+    /// Install a shim in .git/hooks for every hook in rask.kdl
+    Install {
+        /// Overwrite hooks that were not installed by rask
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum HookCommand {
+    /// Run the named hook
+    Run { name: String },
 }
 
 /// Runs rask with `args` (excluding the program name) and returns the process exit code.
@@ -68,7 +109,38 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         eprintln!("rask: no task given");
         return 2;
     };
+    if !cli.task && BUILTINS.contains(&name.as_str()) {
+        return run_builtin(&config, &root, &cli.rest);
+    }
     run_task(&config, &root, name, task_args, cli.dry_run)
+}
+
+fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
+    let builtin = match Builtin::try_parse_from(words) {
+        Ok(builtin) => builtin,
+        Err(e) => {
+            let _ = e.print();
+            return e.exit_code();
+        }
+    };
+    let result = match builtin.command {
+        BuiltinCommand::Hooks { command: HooksCommand::Install { force } } => {
+            hooks::install(config, root, force).map(|paths| {
+                for path in paths {
+                    eprintln!("rask: installed {}", path.display());
+                }
+                0
+            })
+        }
+        BuiltinCommand::Hook { command: HookCommand::Run { name } } => {
+            eprintln!("rask: hook run is not implemented yet ({name})");
+            Ok(2)
+        }
+    };
+    result.unwrap_or_else(|e| {
+        eprintln!("rask: {e}");
+        2
+    })
 }
 
 fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: bool) -> i32 {

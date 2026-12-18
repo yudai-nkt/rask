@@ -58,3 +58,17 @@ pub fn rask(dir: &std::path::Path) -> assert_cmd::Command {
     cmd.current_dir(dir);
     cmd
 }
+
+/// Like [`project`], inside a fresh git repository.
+pub fn git_project(kdl: &str) -> tempfile::TempDir {
+    let dir = project(kdl);
+    for args in [
+        &["init", "-q"][..],
+        &["config", "user.email", "test@example.com"],
+        &["config", "user.name", "test"],
+    ] {
+        let ok = std::process::Command::new("git").args(args).current_dir(dir.path()).status().unwrap();
+        assert!(ok.success());
+    }
+    dir
+}
