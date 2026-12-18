@@ -1,7 +1,7 @@
 # rask release process — design (short)
 
 Date: 2026-12-18
-Status: draft (awaiting approval)
+Status: approved
 
 ## Intent
 
