@@ -3,8 +3,12 @@
 mod error;
 mod parse;
 
+use std::path::{Path, PathBuf};
+
 pub use error::ConfigError;
 pub use parse::parse_str;
+
+pub const FILE_NAME: &str = "rask.kdl";
 
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -15,6 +19,10 @@ pub struct Config {
 impl Config {
     pub fn task(&self, name: &str) -> Option<&Task> {
         self.tasks.iter().find(|t| t.name == name)
+    }
+
+    pub fn hook(&self, name: &str) -> Option<&Hook> {
+        self.hooks.iter().find(|h| h.name == name)
     }
 }
 
@@ -98,4 +106,41 @@ pub enum PieceValue {
 }
 
 #[derive(Debug, Clone)]
-pub struct Hook {}
+pub struct Hook {
+    pub name: String,
+    pub parallel: bool,
+    pub tasks: Vec<HookTask>,
+    /// Glob; the hook is skipped when no staged file matches it.
+    pub changed: Option<String>,
+}
+
+/// `task <name> <arg values>... <flag-or-option>=<value>...` inside a hook.
+#[derive(Debug, Clone)]
+pub struct HookTask {
+    pub task: String,
+    pub args: Vec<String>,
+    pub props: Vec<(String, HookValue)>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum HookValue {
+    Bool(bool),
+    /// Strings and ints (as decimal text).
+    Text(String),
+}
+
+/// Finds `rask.kdl` in `start` or the nearest ancestor that has one.
+pub fn discover(start: &Path) -> Option<PathBuf> {
+    start.ancestors().map(|d| d.join(FILE_NAME)).find(|p| p.is_file())
+}
+
+/// Reads and parses a config file.
+pub fn load(path: &Path) -> Result<Config, ConfigError> {
+    let source = std::fs::read_to_string(path).map_err(|e| ConfigError {
+        message: format!("cannot read {}: {e}", path.display()),
+        help: None,
+        span: None,
+        src: miette::NamedSource::new(path.display().to_string(), String::new()),
+    })?;
+    parse_str(&source, &path.display().to_string())
+}

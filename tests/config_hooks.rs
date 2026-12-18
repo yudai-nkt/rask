@@ -1,0 +1,67 @@
+mod common;
+use rask::config::{discover, parse_str, HookValue};
+
+fn err(src: &str) -> rask::config::ConfigError {
+    parse_str(src, "rask.kdl").unwrap_err()
+}
+
+#[test]
+fn parses_spec_hook() {
+    let cfg = common::fixture();
+    let h = cfg.hook("pre-commit").unwrap();
+    assert!(h.parallel);
+    assert_eq!(h.changed.as_deref(), Some("**/*.{js,jsx,ts,tsx}"));
+    assert_eq!(h.tasks[0].task, "lint");
+    assert_eq!(h.tasks[1].args, vec!["src/"]);
+    assert_eq!(
+        h.tasks[1].props,
+        vec![
+            ("write".into(), HookValue::Bool(true)),
+            ("config".into(), HookValue::Text("oxfmt.json".into()))
+        ]
+    );
+}
+
+#[test]
+fn parallel_defaults_to_false() {
+    assert!(!parse_str("task a { run \"x\" }\nhook pre-push { task a }", "rask.kdl").unwrap().hooks[0].parallel);
+}
+#[test]
+fn rejects_unknown_hook_task() {
+    assert!(err("hook pre-commit { task nope }")
+        .message
+        .contains("hook `pre-commit` refers to unknown task `nope`"));
+}
+#[test]
+fn rejects_unknown_hook_prop() {
+    assert!(err("task a { run \"x\" }\nhook pre-commit { task a zz=#true }")
+        .message
+        .contains("task `a` has no flag or option `zz`"));
+}
+#[test]
+fn rejects_non_bool_flag_prop() {
+    assert!(err("task a { flag w; run \"x\" }\nhook pre-commit { task a w=\"yes\" }")
+        .message
+        .contains("flag `w` takes #true or #false"));
+}
+#[test]
+fn rejects_changed_outside_pre_commit() {
+    assert!(err("task a { run \"x\" }\nhook pre-push { task a; changed \"*\" }")
+        .message
+        .contains("`changed` is only supported in `pre-commit`"));
+}
+
+#[test]
+fn discovers_config_upward() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("rask.kdl"), "").unwrap();
+    let sub = dir.path().join("a/b");
+    std::fs::create_dir_all(&sub).unwrap();
+    assert_eq!(discover(&sub).unwrap(), dir.path().join("rask.kdl"));
+}
+
+#[test]
+fn discover_returns_none_without_config() {
+    let dir = tempfile::tempdir().unwrap();
+    assert!(discover(dir.path()).is_none());
+}

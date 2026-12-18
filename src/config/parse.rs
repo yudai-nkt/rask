@@ -4,7 +4,7 @@ use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
 use super::{
-    Config, ConfigError, DefaultValue, Hook, Input, InputKind, Piece, PieceKind, PieceValue, Run,
+    Config, ConfigError, DefaultValue, Hook, HookTask, HookValue, Input, InputKind, Piece, PieceKind, PieceValue, Run,
     Task, ValueSpec, ValueType,
 };
 
@@ -37,7 +37,8 @@ impl Cx {
 
     fn document(&self, doc: &KdlDocument) -> Result<Config> {
         let mut tasks: Vec<Task> = Vec::new();
-        let mut hooks = Vec::new();
+        let mut hooks: Vec<Hook> = Vec::new();
+        let mut hook_nodes = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
@@ -50,7 +51,17 @@ impl Cx {
                     }
                     tasks.push(task);
                 }
-                "hook" => hooks.push(Hook {}),
+                "hook" => {
+                    let hook = self.hook(node)?;
+                    if hooks.iter().any(|h| h.name == hook.name) {
+                        return Err(self.err(
+                            format!("hook `{}` is defined more than once", hook.name),
+                            node.span(),
+                        ));
+                    }
+                    hooks.push(hook);
+                    hook_nodes.push(node);
+                }
                 other => {
                     return Err(self.err(
                         format!("unknown node `{other}`; expected `task` or `hook`"),
@@ -59,7 +70,118 @@ impl Cx {
                 }
             }
         }
-        Ok(Config { tasks, hooks })
+        let config = Config { tasks, hooks };
+        for (hook, node) in config.hooks.iter().zip(hook_nodes) {
+            self.check_hook(&config, hook, node)?;
+        }
+        Ok(config)
+    }
+
+    fn hook(&self, node: &KdlNode) -> Result<Hook> {
+        let name = self.name_arg(node)?;
+        let mut parallel = false;
+        for entry in node.entries() {
+            match entry.name().map(|n| n.value()) {
+                None if entry.value().as_string() == Some(&name) => {}
+                Some("parallel") => {
+                    parallel = entry
+                        .value()
+                        .as_bool()
+                        .ok_or_else(|| self.err("`parallel` takes #true or #false", entry.span()))?;
+                }
+                Some(other) => {
+                    return Err(self.err(format!("unknown property `{other}`"), entry.span()));
+                }
+                None => return Err(self.err("`hook` takes one name", entry.span())),
+            }
+        }
+        let mut tasks = Vec::new();
+        let mut changed = None;
+        for child in children(node) {
+            match child.name().value() {
+                "task" => tasks.push(self.hook_task(child)?),
+                "changed" => {
+                    if name != "pre-commit" {
+                        return Err(self.err("`changed` is only supported in `pre-commit`", child.span()));
+                    }
+                    changed = Some(self.name_arg(child)?);
+                }
+                other => {
+                    return Err(self.err(
+                        format!("unknown node `{other}` in hook; expected `task` or `changed`"),
+                        child.span(),
+                    ));
+                }
+            }
+        }
+        Ok(Hook { name, parallel, tasks, changed })
+    }
+
+    fn hook_task(&self, node: &KdlNode) -> Result<HookTask> {
+        let mut entries = node.entries().iter();
+        let task = entries
+            .next()
+            .filter(|e| e.name().is_none())
+            .and_then(|e| e.value().as_string())
+            .ok_or_else(|| self.err("`task` needs a task name", node.span()))?
+            .to_string();
+        let mut args = Vec::new();
+        let mut props = Vec::new();
+        for entry in entries {
+            let value = match entry.value() {
+                KdlValue::Bool(b) => HookValue::Bool(*b),
+                KdlValue::String(s) => HookValue::Text(s.clone()),
+                KdlValue::Integer(i) => HookValue::Text(i.to_string()),
+                _ => return Err(self.err("expected a string, int or boolean", entry.span())),
+            };
+            match (entry.name(), value) {
+                (Some(key), value) => props.push((key.value().to_string(), value)),
+                (None, HookValue::Text(text)) => args.push(text),
+                (None, HookValue::Bool(_)) => {
+                    return Err(self.err("arg values must be strings or ints", entry.span()));
+                }
+            }
+        }
+        Ok(HookTask { task, args, props })
+    }
+
+    /// Hook entries must name existing tasks, and their properties must match the task's inputs.
+    fn check_hook(&self, config: &Config, hook: &Hook, node: &KdlNode) -> Result<()> {
+        let entries = children(node).filter(|c| c.name().value() == "task");
+        for (entry, child) in hook.tasks.iter().zip(entries) {
+            let Some(task) = config.task(&entry.task) else {
+                return Err(self.err(
+                    format!("hook `{}` refers to unknown task `{}`", hook.name, entry.task),
+                    child.span(),
+                ));
+            };
+            for (key, value) in &entry.props {
+                let span = child
+                    .entries()
+                    .iter()
+                    .find(|e| e.name().is_some_and(|n| n.value() == key))
+                    .map_or(child.span(), |e| e.span());
+                match task.input(key).map(|i| i.kind) {
+                    Some(InputKind::Flag) => {
+                        if !matches!(value, HookValue::Bool(_)) {
+                            return Err(self.err(format!("flag `{key}` takes #true or #false"), span));
+                        }
+                    }
+                    Some(InputKind::Option) => {
+                        if matches!(value, HookValue::Bool(_)) {
+                            return Err(self.err(format!("option `{key}` takes a string or int"), span));
+                        }
+                    }
+                    _ => {
+                        return Err(self.err(
+                            format!("task `{}` has no flag or option `{key}`", task.name),
+                            span,
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     fn task(&self, node: &KdlNode) -> Result<Task> {
