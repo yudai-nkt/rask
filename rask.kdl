@@ -1,0 +1,40 @@
+// Tasks for developing rask itself, run with rask (`cargo run -q -- <task>` before installing).
+
+task fmt desc="format Rust code" {
+  flag check desc="only check formatting; do not write"
+
+  run "cargo fmt" {
+    opt "--check" if=check
+  }
+}
+
+task lint desc="run clippy with warnings denied" {
+  run "cargo clippy --all-targets --locked -- -D warnings"
+}
+
+task test desc="run tests" {
+  arg filter string default=#null desc="only run tests whose name contains this"
+
+  run "cargo test --locked" {
+    pos (var)filter
+  }
+}
+
+task pin desc="pin GitHub Actions by full commit SHA" {
+  flag check desc="only check pins and version comments; do not edit"
+
+  run #"GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}" pinact run"# {
+    opt "--check" "--verify-comment" if=check
+  }
+}
+
+task sg desc="test ast-grep rules and scan workflows" {
+  run "ast-grep test --skip-snapshot-tests"
+  run "ast-grep scan --no-ignore hidden .github/workflows"
+}
+
+hook pre-commit parallel=#true {
+  task fmt check=#true
+  task lint
+  changed "**/*.rs"
+}
