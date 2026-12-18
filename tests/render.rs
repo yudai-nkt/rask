@@ -17,7 +17,10 @@ fn run(task: &str, args: &[&str]) -> Vec<String> {
 #[test]
 fn renders_spec_full() {
     assert_eq!(
-        run("fmt", &["--write", "--config", "oxfmt.json", "a.ts", "b.ts"]),
+        run(
+            "fmt",
+            &["--write", "--config", "oxfmt.json", "a.ts", "b.ts"]
+        ),
         s(&["npx oxfmt --overwrite --config oxfmt.json a.ts b.ts"])
     );
 }
@@ -49,5 +52,8 @@ fn quotes_values_with_shell_metacharacters() {
 #[test]
 fn leaves_base_untouched() {
     let c = parse_str("task a { run \"echo hi | tr a-z A-Z\" }", "rask.kdl").unwrap();
-    assert_eq!(render(&c.tasks[0], &Default::default()), s(&["echo hi | tr a-z A-Z"]));
+    assert_eq!(
+        render(&c.tasks[0], &Default::default()),
+        s(&["echo hi | tr a-z A-Z"])
+    );
 }

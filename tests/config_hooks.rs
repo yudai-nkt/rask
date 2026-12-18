@@ -1,5 +1,5 @@
 mod common;
-use rask::config::{discover, parse_str, HookValue};
+use rask::config::{HookValue, discover, parse_str};
 
 fn err(src: &str) -> rask::config::ConfigError {
     parse_str(src, "rask.kdl").unwrap_err()
@@ -24,31 +24,44 @@ fn parses_spec_hook() {
 
 #[test]
 fn parallel_defaults_to_false() {
-    assert!(!parse_str("task a { run \"x\" }\nhook pre-push { task a }", "rask.kdl").unwrap().hooks[0].parallel);
+    assert!(
+        !parse_str("task a { run \"x\" }\nhook pre-push { task a }", "rask.kdl")
+            .unwrap()
+            .hooks[0]
+            .parallel
+    );
 }
 #[test]
 fn rejects_unknown_hook_task() {
-    assert!(err("hook pre-commit { task nope }")
-        .message
-        .contains("hook `pre-commit` refers to unknown task `nope`"));
+    assert!(
+        err("hook pre-commit { task nope }")
+            .message
+            .contains("hook `pre-commit` refers to unknown task `nope`")
+    );
 }
 #[test]
 fn rejects_unknown_hook_prop() {
-    assert!(err("task a { run \"x\" }\nhook pre-commit { task a zz=#true }")
-        .message
-        .contains("task `a` has no flag or option `zz`"));
+    assert!(
+        err("task a { run \"x\" }\nhook pre-commit { task a zz=#true }")
+            .message
+            .contains("task `a` has no flag or option `zz`")
+    );
 }
 #[test]
 fn rejects_non_bool_flag_prop() {
-    assert!(err("task a { flag w; run \"x\" }\nhook pre-commit { task a w=\"yes\" }")
-        .message
-        .contains("flag `w` takes #true or #false"));
+    assert!(
+        err("task a { flag w; run \"x\" }\nhook pre-commit { task a w=\"yes\" }")
+            .message
+            .contains("flag `w` takes #true or #false")
+    );
 }
 #[test]
 fn rejects_changed_outside_pre_commit() {
-    assert!(err("task a { run \"x\" }\nhook pre-push { task a; changed \"*\" }")
-        .message
-        .contains("`changed` is only supported in `pre-commit`"));
+    assert!(
+        err("task a { run \"x\" }\nhook pre-push { task a; changed \"*\" }")
+            .message
+            .contains("`changed` is only supported in `pre-commit`")
+    );
 }
 
 #[test]

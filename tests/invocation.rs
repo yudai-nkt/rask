@@ -1,6 +1,6 @@
 mod common;
 use rask::config::parse_str;
-use rask::invocation::{from_hook, missing_required, parse_args, resolve, UsageError, Value::*};
+use rask::invocation::{UsageError, Value::*, from_hook, missing_required, parse_args, resolve};
 
 fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
@@ -10,7 +10,15 @@ fn s(v: &[&str]) -> Vec<String> {
 fn resolves_spec_example() {
     let cfg = common::fixture();
     let fmt = cfg.task("fmt").unwrap();
-    let v = resolve(fmt, parse_args(fmt, &s(&["--write", "--config", "oxfmt.json", "a.ts", "b.ts"])).unwrap()).unwrap();
+    let v = resolve(
+        fmt,
+        parse_args(
+            fmt,
+            &s(&["--write", "--config", "oxfmt.json", "a.ts", "b.ts"]),
+        )
+        .unwrap(),
+    )
+    .unwrap();
     assert_eq!(v["write"], Flag(true));
     assert_eq!(v["config"], Single("oxfmt.json".into()));
     assert_eq!(v["mode"], Single("check".into()));
@@ -31,22 +39,34 @@ fn applies_defaults() {
 fn accepts_equals_form() {
     let c = common::fixture();
     let t = c.task("fmt").unwrap();
-    assert_eq!(parse_args(t, &s(&["--config=x.json"])).unwrap()["config"], Single("x.json".into()));
+    assert_eq!(
+        parse_args(t, &s(&["--config=x.json"])).unwrap()["config"],
+        Single("x.json".into())
+    );
 }
 
 #[test]
 fn double_dash_makes_rest_positional() {
     let c = common::fixture();
     let t = c.task("fmt").unwrap();
-    assert_eq!(parse_args(t, &s(&["--", "-weird.ts"])).unwrap()["paths"], Many(s(&["-weird.ts"])));
+    assert_eq!(
+        parse_args(t, &s(&["--", "-weird.ts"])).unwrap()["paths"],
+        Many(s(&["-weird.ts"]))
+    );
 }
 
 #[test]
 fn reports_missing_required() {
-    let c = parse_str("task b { arg target string; arg extra string default=#null; run \"x\" }", "rask.kdl").unwrap();
+    let c = parse_str(
+        "task b { arg target string; arg extra string default=#null; run \"x\" }",
+        "rask.kdl",
+    )
+    .unwrap();
     let t = &c.tasks[0];
     assert_eq!(missing_required(t, &Default::default()), s(&["target"]));
-    assert!(matches!(resolve(t, Default::default()).unwrap_err(), UsageError::MissingRequired(n) if n == s(&["target"])));
+    assert!(
+        matches!(resolve(t, Default::default()).unwrap_err(), UsageError::MissingRequired(n) if n == s(&["target"]))
+    );
 }
 
 #[test]
@@ -69,11 +89,15 @@ fn usage_errors() {
     assert_eq!(kind(&["p", "q"]), K::UnknownArgument);
     assert_eq!(kind(&["--help"]), K::DisplayHelp);
     assert_eq!(
-        resolve(t, parse_args(t, &s(&["--j", "x"])).unwrap()).unwrap_err().to_string(),
+        resolve(t, parse_args(t, &s(&["--j", "x"])).unwrap())
+            .unwrap_err()
+            .to_string(),
         "`x` is not an int (for `j`)"
     );
     assert_eq!(
-        resolve(t, parse_args(t, &s(&["--m", "z"])).unwrap()).unwrap_err().to_string(),
+        resolve(t, parse_args(t, &s(&["--m", "z"])).unwrap())
+            .unwrap_err()
+            .to_string(),
         "`z` is not allowed for `m` (choices: a, b)"
     );
 }

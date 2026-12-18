@@ -1,6 +1,6 @@
 #![allow(dead_code)]
 
-use rask::config::{parse_str, Config};
+use rask::config::{Config, parse_str};
 
 /// The full example from the spec's Configuration section, verbatim.
 pub const SPEC_EXAMPLE: &str = r#"task lint desc="run lint command" {
@@ -67,7 +67,11 @@ pub fn git_project(kdl: &str) -> tempfile::TempDir {
         &["config", "user.email", "test@example.com"],
         &["config", "user.name", "test"],
     ] {
-        let ok = std::process::Command::new("git").args(args).current_dir(dir.path()).status().unwrap();
+        let ok = std::process::Command::new("git")
+            .args(args)
+            .current_dir(dir.path())
+            .status()
+            .unwrap();
         assert!(ok.success());
     }
     dir

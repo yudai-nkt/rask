@@ -131,7 +131,10 @@ pub enum HookValue {
 
 /// Finds `rask.kdl` in `start` or the nearest ancestor that has one.
 pub fn discover(start: &Path) -> Option<PathBuf> {
-    start.ancestors().map(|d| d.join(FILE_NAME)).find(|p| p.is_file())
+    start
+        .ancestors()
+        .map(|d| d.join(FILE_NAME))
+        .find(|p| p.is_file())
 }
 
 /// Reads and parses a config file.

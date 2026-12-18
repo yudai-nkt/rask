@@ -1,0 +1,44 @@
+id: job-needs-pinact
+language: yaml
+severity: error
+message: "Every job must have `needs: pinact`"
+note: >-
+  Jobs run only after the SHA-pinning check. Call the gate with
+  `pinact: { uses: ./.github/workflows/pinact.yaml }` and add `pinact` to this job's `needs`.
+files:
+  - .github/workflows/**
+ignores:
+  - .github/workflows/pinact.yaml
+rule:
+  # A job: a pair directly under the top-level `jobs` mapping ...
+  kind: block_mapping_pair
+  inside:
+    kind: block_mapping
+    inside:
+      kind: block_node
+      inside:
+        kind: block_mapping_pair
+        has: { field: key, regex: "^jobs$" }
+        inside:
+          kind: block_mapping
+          inside:
+            kind: block_node
+            inside:
+              kind: document
+  # ... that is neither the gate itself nor depends on it.
+  not:
+    any:
+      - has: { field: key, regex: "^pinact$" }
+      - has:
+          field: value
+          has:
+            kind: block_mapping
+            has:
+              kind: block_mapping_pair
+              all:
+                - has: { field: key, regex: "^needs$" }
+                - has:
+                    field: value
+                    any:
+                      - regex: "^pinact$"
+                      - has: { stopBy: end, kind: string_scalar, regex: "^pinact$" }

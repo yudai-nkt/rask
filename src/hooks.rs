@@ -38,7 +38,11 @@ fn hook_path(root: &Path, name: &str) -> Result<PathBuf, HookError> {
         return Err(HookError::NotGitRepo);
     }
     let path = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
-    Ok(if path.is_absolute() { path } else { root.join(path) })
+    Ok(if path.is_absolute() {
+        path
+    } else {
+        root.join(path)
+    })
 }
 
 /// Writes a shim for every hook in `config`; returns the paths written.
@@ -80,12 +84,16 @@ pub fn staged_matches(root: &Path, glob: &str) -> Result<bool, HookError> {
     if !out.status.success() {
         return Err(HookError::NotGitRepo);
     }
-    Ok(String::from_utf8_lossy(&out.stdout).lines().any(|f| matcher.is_match(f)))
+    Ok(String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .any(|f| matcher.is_match(f)))
 }
 
 /// Runs every task of hook `name`; returns 1 if any failed, else 0.
 pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookError> {
-    let hook = config.hook(name).ok_or_else(|| HookError::UnknownHook(name.to_string()))?;
+    let hook = config
+        .hook(name)
+        .ok_or_else(|| HookError::UnknownHook(name.to_string()))?;
     if let Some(glob) = &hook.changed
         && !staged_matches(root, glob)?
     {
@@ -114,8 +122,9 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
                 let tx = tx.clone();
                 scope.spawn(move || {
                     let result = match cmds {
-                        Ok(cmds) => exec::run_sequence_captured(cmds, root)
-                            .unwrap_or_else(|e| (2, format!("rask: cannot run `sh`: {e}\n").into_bytes())),
+                        Ok(cmds) => exec::run_sequence_captured(cmds, root).unwrap_or_else(|e| {
+                            (2, format!("rask: cannot run `sh`: {e}\n").into_bytes())
+                        }),
                         Err(e) => (2, format!("rask: {task}: {e}\n").into_bytes()),
                     };
                     let _ = tx.send((*task, result));

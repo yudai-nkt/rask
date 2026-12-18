@@ -4,12 +4,21 @@ use predicates::prelude::*;
 
 fn stage(dir: &std::path::Path, file: &str) {
     std::fs::write(dir.join(file), "x").unwrap();
-    assert!(std::process::Command::new("git").args(["add", file]).current_dir(dir).status().unwrap().success());
+    assert!(
+        std::process::Command::new("git")
+            .args(["add", file])
+            .current_dir(dir)
+            .status()
+            .unwrap()
+            .success()
+    );
 }
 
 #[test]
 fn changed_skips_when_nothing_matches() {
-    let p = git_project("task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }");
+    let p = git_project(
+        "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }",
+    );
     rask(p.path())
         .args(["hook", "run", "pre-commit"])
         .assert()
@@ -17,15 +26,23 @@ fn changed_skips_when_nothing_matches() {
         .stderr(predicate::str::contains("skipping pre-commit"));
     assert!(!p.path().join("ran").exists());
     stage(p.path(), "notes.md");
-    rask(p.path()).args(["hook", "run", "pre-commit"]).assert().success();
+    rask(p.path())
+        .args(["hook", "run", "pre-commit"])
+        .assert()
+        .success();
     assert!(!p.path().join("ran").exists());
 }
 
 #[test]
 fn runs_when_staged_file_matches() {
-    let p = git_project("task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }");
+    let p = git_project(
+        "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }",
+    );
     stage(p.path(), "x.ts");
-    rask(p.path()).args(["hook", "run", "pre-commit"]).assert().success();
+    rask(p.path())
+        .args(["hook", "run", "pre-commit"])
+        .assert()
+        .success();
     assert!(p.path().join("ran").exists());
 }
 
@@ -34,7 +51,11 @@ fn passes_hook_inputs_to_task() {
     let p = git_project(
         "task f { flag w; arg path string; run \"echo f\" { opt \"--w\" if=w; pos (var)path } }\nhook pre-push { task f \"src\" w=#true }",
     );
-    rask(p.path()).args(["hook", "run", "pre-push"]).assert().success().stdout("f --w src\n");
+    rask(p.path())
+        .args(["hook", "run", "pre-push"])
+        .assert()
+        .success()
+        .stdout("f --w src\n");
 }
 
 #[test]
@@ -46,7 +67,13 @@ task b { run "echo b1; sleep 0.1; echo b2" }
 hook pre-push parallel=#true { task a; task b }
 "#,
     );
-    let out = rask(p.path()).args(["hook", "run", "pre-push"]).assert().code(1).get_output().stdout.clone();
+    let out = rask(p.path())
+        .args(["hook", "run", "pre-push"])
+        .assert()
+        .code(1)
+        .get_output()
+        .stdout
+        .clone();
     let out = String::from_utf8(out).unwrap();
     assert!(out.contains("==> b\nb1\nb2\n"), "{out}");
     assert!(out.contains("==> a (failed: exit 1)\na1\na2\n"), "{out}");
@@ -55,5 +82,9 @@ hook pre-push parallel=#true { task a; task b }
 #[test]
 fn unknown_hook_exits_2() {
     let p = git_project("task a { run \"true\" }");
-    rask(p.path()).args(["hook", "run", "nope"]).assert().code(2).stderr(predicate::str::contains("rask: unknown hook `nope`"));
+    rask(p.path())
+        .args(["hook", "run", "nope"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("rask: unknown hook `nope`"));
 }
