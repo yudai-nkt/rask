@@ -1,6 +1,6 @@
 //! The task list as JSON, for agents and other non-interactive callers.
 
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::cli::BUILTINS;
 use crate::config::{Config, DefaultValue, Input, InputKind, Task, ValueType};

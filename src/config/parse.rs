@@ -8,14 +8,16 @@ use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
 use super::{
-    Config, ConfigError, DefaultValue, Hook, HookTask, HookValue, Input, InputKind, Piece, PieceKind, PieceValue, Run,
-    Task, ValueSpec, ValueType,
+    Config, ConfigError, DefaultValue, Hook, HookTask, HookValue, Input, InputKind, Piece,
+    PieceKind, PieceValue, Run, Task, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
 
 pub fn parse_str(source: &str, file_name: &str) -> Result<Config> {
-    let cx = Cx { src: NamedSource::new(file_name, source.to_string()) };
+    let cx = Cx {
+        src: NamedSource::new(file_name, source.to_string()),
+    };
     let doc: KdlDocument = source.parse().map_err(|e: kdl::KdlError| {
         let first = e.diagnostics.first();
         ConfigError {
@@ -36,7 +38,12 @@ struct Cx {
 
 impl Cx {
     fn err(&self, message: impl Into<String>, span: SourceSpan) -> ConfigError {
-        ConfigError { message: message.into(), help: None, span: Some(span), src: self.src.clone() }
+        ConfigError {
+            message: message.into(),
+            help: None,
+            span: Some(span),
+            src: self.src.clone(),
+        }
     }
 
     fn document(&self, doc: &KdlDocument) -> Result<Config> {
@@ -88,10 +95,9 @@ impl Cx {
             match entry.name().map(|n| n.value()) {
                 None if entry.value().as_string() == Some(&name) => {}
                 Some("parallel") => {
-                    parallel = entry
-                        .value()
-                        .as_bool()
-                        .ok_or_else(|| self.err("`parallel` takes #true or #false", entry.span()))?;
+                    parallel = entry.value().as_bool().ok_or_else(|| {
+                        self.err("`parallel` takes #true or #false", entry.span())
+                    })?;
                 }
                 Some(other) => {
                     return Err(self.err(format!("unknown property `{other}`"), entry.span()));
@@ -106,7 +112,9 @@ impl Cx {
                 "task" => tasks.push(self.hook_task(child)?),
                 "changed" => {
                     if name != "pre-commit" {
-                        return Err(self.err("`changed` is only supported in `pre-commit`", child.span()));
+                        return Err(
+                            self.err("`changed` is only supported in `pre-commit`", child.span())
+                        );
                     }
                     changed = Some(self.name_arg(child)?);
                 }
@@ -118,7 +126,12 @@ impl Cx {
                 }
             }
         }
-        Ok(Hook { name, parallel, tasks, changed })
+        Ok(Hook {
+            name,
+            parallel,
+            tasks,
+            changed,
+        })
     }
 
     fn hook_task(&self, node: &KdlNode) -> Result<HookTask> {
@@ -155,7 +168,10 @@ impl Cx {
         for (entry, child) in hook.tasks.iter().zip(entries) {
             let Some(task) = config.task(&entry.task) else {
                 return Err(self.err(
-                    format!("hook `{}` refers to unknown task `{}`", hook.name, entry.task),
+                    format!(
+                        "hook `{}` refers to unknown task `{}`",
+                        hook.name, entry.task
+                    ),
                     child.span(),
                 ));
             };
@@ -168,12 +184,16 @@ impl Cx {
                 match task.input(key).map(|i| i.kind) {
                     Some(InputKind::Flag) => {
                         if !matches!(value, HookValue::Bool(_)) {
-                            return Err(self.err(format!("flag `{key}` takes #true or #false"), span));
+                            return Err(
+                                self.err(format!("flag `{key}` takes #true or #false"), span)
+                            );
                         }
                     }
                     Some(InputKind::Option) => {
                         if matches!(value, HookValue::Bool(_)) {
-                            return Err(self.err(format!("option `{key}` takes a string or int"), span));
+                            return Err(
+                                self.err(format!("option `{key}` takes a string or int"), span)
+                            );
                         }
                     }
                     _ => {
@@ -190,7 +210,12 @@ impl Cx {
 
     fn task(&self, node: &KdlNode) -> Result<Task> {
         let name = self.name_arg(node)?;
-        let mut task = Task { name, desc: self.desc(node)?, inputs: Vec::new(), runs: Vec::new() };
+        let mut task = Task {
+            name,
+            desc: self.desc(node)?,
+            inputs: Vec::new(),
+            runs: Vec::new(),
+        };
         let mut runs = Vec::new();
         for child in children(node) {
             match child.name().value() {
@@ -241,7 +266,10 @@ impl Cx {
                 node.span(),
             ));
         }
-        let required = input.spec.as_ref().is_some_and(|s| s.default == DefaultValue::Required);
+        let required = input
+            .spec
+            .as_ref()
+            .is_some_and(|s| s.default == DefaultValue::Required);
         if required && prev_spec.default != DefaultValue::Required {
             return Err(self.err(
                 format!(
@@ -261,8 +289,16 @@ impl Cx {
             _ => InputKind::Arg,
         };
         let name = self.name_arg(node)?;
-        let args: Vec<&KdlEntry> = node.entries().iter().filter(|e| e.name().is_none()).collect();
-        let prop = |key: &str| node.entries().iter().find(|e| e.name().is_some_and(|n| n.value() == key));
+        let args: Vec<&KdlEntry> = node
+            .entries()
+            .iter()
+            .filter(|e| e.name().is_none())
+            .collect();
+        let prop = |key: &str| {
+            node.entries()
+                .iter()
+                .find(|e| e.name().is_some_and(|n| n.value() == key))
+        };
 
         for entry in node.entries() {
             let Some(key) = entry.name() else { continue };
@@ -290,7 +326,12 @@ impl Cx {
             if children(node).next().is_some() {
                 return Err(self.err("`flag` takes no children", node.span()));
             }
-            return Ok(Input { kind, name, desc, spec: None });
+            return Ok(Input {
+                kind,
+                name,
+                desc,
+                spec: None,
+            });
         }
 
         let ty_entry = args.get(1).ok_or_else(|| {
@@ -328,7 +369,10 @@ impl Cx {
         for child in children(node) {
             if child.name().value() != "choices" {
                 return Err(self.err(
-                    format!("unknown node `{}`; expected `choices`", child.name().value()),
+                    format!(
+                        "unknown node `{}`; expected `choices`",
+                        child.name().value()
+                    ),
                     child.span(),
                 ));
             }
@@ -355,12 +399,26 @@ impl Cx {
             }
         };
 
-        Ok(Input { kind, name, desc, spec: Some(ValueSpec { ty, default, variadic, choices }) })
+        Ok(Input {
+            kind,
+            name,
+            desc,
+            spec: Some(ValueSpec {
+                ty,
+                default,
+                variadic,
+                choices,
+            }),
+        })
     }
 
     fn default_value(&self, entry: &KdlEntry, ty: ValueType, name: &str) -> Result<String> {
-        self.scalar(entry, ty, name)
-            .map_err(|_| self.err(format!("default for `{name}` is not {}", ty_article(ty)), entry.span()))
+        self.scalar(entry, ty, name).map_err(|_| {
+            self.err(
+                format!("default for `{name}` is not {}", ty_article(ty)),
+                entry.span(),
+            )
+        })
     }
 
     /// A string or integer literal checked against `ty`, as text.
@@ -368,10 +426,18 @@ impl Cx {
         let text = match entry.value() {
             KdlValue::String(s) => s.clone(),
             KdlValue::Integer(i) => i.to_string(),
-            _ => return Err(self.err(format!("value for `{name}` must be a string or int"), entry.span())),
+            _ => {
+                return Err(self.err(
+                    format!("value for `{name}` must be a string or int"),
+                    entry.span(),
+                ));
+            }
         };
         if ty == ValueType::Int && text.parse::<i64>().is_err() {
-            return Err(self.err(format!("`{text}` is not an int (for `{name}`)"), entry.span()));
+            return Err(self.err(
+                format!("`{text}` is not an int (for `{name}`)"),
+                entry.span(),
+            ));
         }
         Ok(text)
     }
@@ -388,8 +454,13 @@ impl Cx {
         if let Some(prop) = node.entries().iter().find(|e| e.name().is_some()) {
             return Err(self.err("`run` takes no properties", prop.span()));
         }
-        let pieces = children(node).map(|c| self.piece(c)).collect::<Result<_>>()?;
-        Ok(Run { base: base.to_string(), pieces })
+        let pieces = children(node)
+            .map(|c| self.piece(c))
+            .collect::<Result<_>>()?;
+        Ok(Run {
+            base: base.to_string(),
+            pieces,
+        })
     }
 
     fn piece(&self, node: &KdlNode) -> Result<Piece> {
@@ -414,7 +485,9 @@ impl Cx {
         for entry in node.entries() {
             if let Some(key) = entry.name() {
                 if key.value() != "if" {
-                    return Err(self.err(format!("unknown property `{}`", key.value()), entry.span()));
+                    return Err(
+                        self.err(format!("unknown property `{}`", key.value()), entry.span())
+                    );
                 }
                 let flag = entry
                     .value()
@@ -440,7 +513,10 @@ impl Cx {
             });
         }
         if values.is_empty() {
-            return Err(self.err(format!("`{}` needs at least one value", node.name().value()), node.span()));
+            return Err(self.err(
+                format!("`{}` needs at least one value", node.name().value()),
+                node.span(),
+            ));
         }
         Ok(Piece { kind, values, cond })
     }
@@ -484,11 +560,20 @@ impl Cx {
             .find(|e| e.name().is_none())
             .and_then(|e| e.value().as_string())
             .map(str::to_string)
-            .ok_or_else(|| self.err(format!("`{}` needs a name", node.name().value()), node.span()))
+            .ok_or_else(|| {
+                self.err(
+                    format!("`{}` needs a name", node.name().value()),
+                    node.span(),
+                )
+            })
     }
 
     fn desc(&self, node: &KdlNode) -> Result<Option<String>> {
-        match node.entries().iter().find(|e| e.name().is_some_and(|n| n.value() == "desc")) {
+        match node
+            .entries()
+            .iter()
+            .find(|e| e.name().is_some_and(|n| n.value() == "desc"))
+        {
             None => Ok(None),
             Some(e) => e
                 .value()

@@ -27,7 +27,11 @@ pub enum UsageError {
     #[error("`{value}` is not an int (for `{name}`)")]
     InvalidInt { name: String, value: String },
     #[error("`{value}` is not allowed for `{name}` (choices: {})", choices.join(", "))]
-    NotInChoices { name: String, value: String, choices: Vec<String> },
+    NotInChoices {
+        name: String,
+        value: String,
+        choices: Vec<String>,
+    },
     #[error("missing required input: {}", .0.join(", "))]
     MissingRequired(Vec<String>),
 }
@@ -57,8 +61,16 @@ pub fn task_command(task: &Task) -> Command {
             (InputKind::Arg, spec) => {
                 let variadic = spec.as_ref().is_some_and(|s| s.variadic);
                 arg.value_name(input.name.clone())
-                    .num_args(if variadic { clap::builder::ValueRange::new(1..) } else { clap::builder::ValueRange::new(1..=1) })
-                    .action(if variadic { ArgAction::Append } else { ArgAction::Set })
+                    .num_args(if variadic {
+                        clap::builder::ValueRange::new(1..)
+                    } else {
+                        clap::builder::ValueRange::new(1..=1)
+                    })
+                    .action(if variadic {
+                        ArgAction::Append
+                    } else {
+                        ArgAction::Set
+                    })
                     .value_parser(clap::value_parser!(String))
             }
         };
@@ -116,7 +128,11 @@ pub fn from_hook(task: &Task, entry: &HookTask) -> Result<Provided, UsageError> 
 pub fn missing_required(task: &Task, provided: &Provided) -> Vec<String> {
     task.inputs
         .iter()
-        .filter(|i| i.spec.as_ref().is_some_and(|s| s.default == DefaultValue::Required))
+        .filter(|i| {
+            i.spec
+                .as_ref()
+                .is_some_and(|s| s.default == DefaultValue::Required)
+        })
         .filter(|i| !provided.contains_key(&i.name))
         .map(|i| i.name.clone())
         .collect()
@@ -156,7 +172,10 @@ fn check(name: &str, spec: &ValueSpec, value: &Value) -> Result<(), UsageError> 
     };
     for item in items {
         if spec.ty == ValueType::Int && item.parse::<i64>().is_err() {
-            return Err(UsageError::InvalidInt { name: name.to_string(), value: item.clone() });
+            return Err(UsageError::InvalidInt {
+                name: name.to_string(),
+                value: item.clone(),
+            });
         }
         if !spec.choices.is_empty() && !spec.choices.contains(item) {
             return Err(UsageError::NotInChoices {

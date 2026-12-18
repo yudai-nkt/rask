@@ -13,7 +13,9 @@ fn shell(cmd: &str, cwd: &Path) -> Command {
 
 /// Exit code of a finished process; a signal-terminated one reports `128 + signal`.
 pub fn exit_code(status: ExitStatus) -> i32 {
-    status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
+    status
+        .code()
+        .unwrap_or_else(|| 128 + status.signal().unwrap_or(0))
 }
 
 /// Runs `cmd` with the terminal's stdin/stdout/stderr and returns its exit code.
@@ -37,7 +39,10 @@ pub fn run_captured(cmd: &str, cwd: &Path) -> io::Result<(i32, Vec<u8>)> {
     let (mut reader, writer) = io::pipe()?;
     let mut child = {
         let mut command = shell(cmd, cwd);
-        command.stdin(std::process::Stdio::null()).stdout(writer.try_clone()?).stderr(writer);
+        command
+            .stdin(std::process::Stdio::null())
+            .stdout(writer.try_clone()?)
+            .stderr(writer);
         command.spawn()?
         // `command` (holding the write ends) is dropped here, so the read below sees EOF.
     };

@@ -36,7 +36,11 @@ struct Cli {
     #[arg(long)]
     no_interactive: bool,
     /// Task (or built-in command) and its arguments
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true, value_name = "TASK")]
+    #[arg(
+        trailing_var_arg = true,
+        allow_hyphen_values = true,
+        value_name = "TASK"
+    )]
     rest: Vec<String>,
 }
 
@@ -129,17 +133,17 @@ fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
         }
     };
     let result = match builtin.command {
-        BuiltinCommand::Hooks { command: HooksCommand::Install { force } } => {
-            hooks::install(config, root, force).map(|paths| {
-                for path in paths {
-                    eprintln!("rask: installed {}", path.display());
-                }
-                0
-            })
-        }
-        BuiltinCommand::Hook { command: HookCommand::Run { name } } => {
-            hooks::run_hook(config, root, &name)
-        }
+        BuiltinCommand::Hooks {
+            command: HooksCommand::Install { force },
+        } => hooks::install(config, root, force).map(|paths| {
+            for path in paths {
+                eprintln!("rask: installed {}", path.display());
+            }
+            0
+        }),
+        BuiltinCommand::Hook {
+            command: HookCommand::Run { name },
+        } => hooks::run_hook(config, root, &name),
     };
     result.unwrap_or_else(|e| {
         eprintln!("rask: {e}");
@@ -152,7 +156,8 @@ fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: 
         eprintln!("rask: unknown task `{name}`");
         return 2;
     };
-    let values = match invocation::parse_args(task, args).and_then(|p| invocation::resolve(task, p)) {
+    let values = match invocation::parse_args(task, args).and_then(|p| invocation::resolve(task, p))
+    {
         Ok(values) => values,
         Err(UsageError::Cli(e)) => {
             let _ = e.print();

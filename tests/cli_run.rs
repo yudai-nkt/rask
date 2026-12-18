@@ -5,7 +5,11 @@ use predicates::prelude::*;
 #[test]
 fn runs_task() {
     let p = project("task hello { run \"echo hello\" }");
-    rask(p.path()).arg("hello").assert().success().stdout("hello\n");
+    rask(p.path())
+        .arg("hello")
+        .assert()
+        .success()
+        .stdout("hello\n");
 }
 
 #[test]
@@ -14,13 +18,21 @@ fn runs_in_config_dir_from_subdirectory() {
     let sub = p.path().join("a/b");
     std::fs::create_dir_all(&sub).unwrap();
     let name = p.path().file_name().unwrap().to_str().unwrap().to_string();
-    rask(&sub).arg("where").assert().success().stdout(format!("{name}\n"));
+    rask(&sub)
+        .arg("where")
+        .assert()
+        .success()
+        .stdout(format!("{name}\n"));
 }
 
 #[test]
 fn dry_run_prints_without_executing() {
     let p = project("task t { flag w; run \"touch marker\" { opt \"--w\" if=w } }");
-    rask(p.path()).args(["--dry-run", "t", "--w"]).assert().success().stdout("touch marker --w\n");
+    rask(p.path())
+        .args(["--dry-run", "t", "--w"])
+        .assert()
+        .success()
+        .stdout("touch marker --w\n");
     assert!(!p.path().join("marker").exists());
 }
 
@@ -41,13 +53,21 @@ fn multiline_run_is_fail_fast() {
 #[test]
 fn unknown_task_exits_2() {
     let p = project("task a { run \"true\" }");
-    rask(p.path()).arg("nope").assert().code(2).stderr(predicate::str::contains("rask: unknown task `nope`"));
+    rask(p.path())
+        .arg("nope")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("rask: unknown task `nope`"));
 }
 
 #[test]
 fn usage_error_exits_2() {
     let p = project("task a { run \"true\" }");
-    rask(p.path()).args(["a", "--zz"]).assert().code(2).stderr(predicate::str::contains("--zz"));
+    rask(p.path())
+        .args(["a", "--zz"])
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--zz"));
 }
 
 #[test]
@@ -57,17 +77,27 @@ fn task_help_lists_inputs() {
         .args(["fmt", "--help"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("--write").and(predicate::str::contains("overwrite files")));
+        .stdout(
+            predicate::str::contains("--write").and(predicate::str::contains("overwrite files")),
+        );
 }
 
 #[test]
 fn config_error_exits_2() {
     let p = project("task a { option o bool; run \"true\" }");
-    rask(p.path()).arg("a").assert().code(2).stderr(predicate::str::contains("unknown type `bool`"));
+    rask(p.path())
+        .arg("a")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("unknown type `bool`"));
 }
 
 #[test]
 fn missing_config_exits_2() {
     let d = tempfile::tempdir().unwrap();
-    rask(d.path()).arg("a").assert().code(2).stderr(predicate::str::contains("no rask.kdl found"));
+    rask(d.path())
+        .arg("a")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("no rask.kdl found"));
 }
