@@ -38,3 +38,19 @@ hook pre-commit parallel=#true {
   task lint
   changed "**/*.rs"
 }
+
+task dist desc="build a release archive for a target into dist/" {
+  arg target string desc="Rust target triple"
+
+  run "scripts/dist.sh" {
+    pos (var)target
+  }
+}
+
+task check-version desc="check a release tag against Cargo.toml" {
+  arg tag string desc="tag, e.g. v0.1.0"
+
+  run "scripts/check-version.sh" {
+    pos (var)tag
+  }
+}
