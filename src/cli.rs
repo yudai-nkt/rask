@@ -8,8 +8,9 @@ use crate::config::{self, Config, Task};
 use crate::invocation::{self, UsageError};
 use crate::{exec, hooks, interactive, listing, render};
 
-/// Names that `rask <name>` resolves to a built-in command rather than a task.
-pub const BUILTINS: &[&str] = &["hooks", "hook"];
+/// Names that `rask <name>` resolves to a built-in command rather than a task
+/// (`help` is clap's automatic help subcommand).
+pub const BUILTINS: &[&str] = &["hooks", "hook", "help"];
 
 /// What the binary knows about its surroundings.
 pub struct Env {
@@ -23,37 +24,25 @@ pub struct Env {
     name = "rask",
     version,
     about = "A task runner configured in KDL",
-    after_help = "Built-in commands:\n  hooks install [--force]  Install git hook shims for hooks in rask.kdl\n  hook run <name>          Run a hook (used by the shims)"
+    args_conflicts_with_subcommands = true,
+    override_usage = "rask [OPTIONS] <TASK> [ARGS]...\n       rask [OPTIONS] --task <TASK> [ARGS]...\n       rask <COMMAND>"
 )]
 struct Cli {
-    /// Treat the next word as a task name even if it matches a built-in command
-    #[arg(long)]
-    task: bool,
     /// Print the commands a task would run instead of running them
     #[arg(long)]
     dry_run: bool,
     /// Never prompt; with no task, print the task list as JSON to stderr
     #[arg(long)]
     no_interactive: bool,
-    /// Task (or built-in command) and its arguments
-    #[arg(
-        trailing_var_arg = true,
-        allow_hyphen_values = true,
-        value_name = "TASK"
-    )]
-    rest: Vec<String>,
-}
-
-/// Built-in commands, parsed from the words after the global options.
-#[derive(Parser)]
-#[command(name = "rask", no_binary_name = true)]
-struct Builtin {
+    /// Run TASK (with its arguments) even if its name matches a built-in command; put it last
+    #[arg(long, value_name = "TASK", num_args = 1.., allow_hyphen_values = true)]
+    task: Option<Vec<String>>,
     #[command(subcommand)]
-    command: BuiltinCommand,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
-enum BuiltinCommand {
+enum Command {
     /// Manage git hook shims
     Hooks {
         #[command(subcommand)]
@@ -64,6 +53,9 @@ enum BuiltinCommand {
         #[command(subcommand)]
         command: HookCommand,
     },
+    /// A task from rask.kdl and its arguments
+    #[command(external_subcommand)]
+    Task(Vec<String>),
 }
 
 #[derive(Subcommand)]
@@ -89,6 +81,7 @@ enum HookCommand {
 
 /// Runs rask with `args` (excluding the program name) and returns the process exit code.
 pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
+    // Parsed before reading rask.kdl, so `--help` and built-in help work without a config.
     let cli = match Cli::try_parse_from(std::iter::once("rask".to_string()).chain(args)) {
         Ok(cli) => cli,
         Err(e) => {
@@ -108,58 +101,58 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         }
     };
     let root = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-
-    let Some((name, task_args)) = cli.rest.split_first() else {
-        if cli.no_interactive || !env.interactive {
-            let json = serde_json::to_string_pretty(&listing::listing(&config)).expect("JSON");
-            eprintln!("{json}");
-            return 2;
-        }
-        let mut prompter = interactive::TerminalPrompter;
-        let picked = match interactive::choose_task(&config, &mut prompter) {
-            Ok(i) => &config.tasks[i],
-            Err(e) => return prompt_failed(e),
-        };
-        let provided =
-            match interactive::fill_inputs(picked, Default::default(), false, &mut prompter) {
-                Ok(provided) => provided,
-                Err(e) => return prompt_failed(e),
-            };
-        return execute(picked, provided, &root, cli.dry_run);
-    };
-    if !cli.task && BUILTINS.contains(&name.as_str()) {
-        if config.task(name).is_some() {
-            eprintln!(
-                "rask: `{name}` is both a task and a built-in command; running the built-in (use `rask --task {name}` for the task)"
-            );
-        }
-        return run_builtin(&config, &root, &cli.rest);
-    }
     let interactive = env.interactive && !cli.no_interactive;
+
+    let words = match (cli.task, cli.command) {
+        (Some(words), _) | (None, Some(Command::Task(words))) => words,
+        (None, Some(Command::Hooks { command })) => {
+            warn_if_shadowed(&config, "hooks");
+            let HooksCommand::Install { force } = command;
+            return report(hooks::install(&config, &root, force).map(|paths| {
+                for path in paths {
+                    eprintln!("rask: installed {}", path.display());
+                }
+                0
+            }));
+        }
+        (None, Some(Command::Hook { command })) => {
+            warn_if_shadowed(&config, "hook");
+            let HookCommand::Run { name, .. } = command;
+            return report(hooks::run_hook(&config, &root, &name));
+        }
+        (None, None) => return no_task(&config, &root, cli.dry_run, interactive),
+    };
+    let (name, task_args) = words.split_first().expect("clap requires a task name");
     run_task(&config, &root, name, task_args, cli.dry_run, interactive)
 }
 
-fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
-    let builtin = match Builtin::try_parse_from(words) {
-        Ok(builtin) => builtin,
-        Err(e) => {
-            let _ = e.print();
-            return e.exit_code();
-        }
+/// `rask` alone: the JSON listing for non-interactive callers, otherwise the task picker.
+fn no_task(config: &Config, root: &Path, dry_run: bool, interactive: bool) -> i32 {
+    if !interactive {
+        let json = serde_json::to_string_pretty(&listing::listing(config)).expect("JSON");
+        eprintln!("{json}");
+        return 2;
+    }
+    let mut prompter = interactive::TerminalPrompter;
+    let picked = match interactive::choose_task(config, &mut prompter) {
+        Ok(i) => &config.tasks[i],
+        Err(e) => return prompt_failed(e),
     };
-    let result = match builtin.command {
-        BuiltinCommand::Hooks {
-            command: HooksCommand::Install { force },
-        } => hooks::install(config, root, force).map(|paths| {
-            for path in paths {
-                eprintln!("rask: installed {}", path.display());
-            }
-            0
-        }),
-        BuiltinCommand::Hook {
-            command: HookCommand::Run { name, .. },
-        } => hooks::run_hook(config, root, &name),
-    };
+    match interactive::fill_inputs(picked, Default::default(), false, &mut prompter) {
+        Ok(provided) => execute(picked, provided, root, dry_run),
+        Err(e) => prompt_failed(e),
+    }
+}
+
+fn warn_if_shadowed(config: &Config, builtin: &str) {
+    if config.task(builtin).is_some() {
+        eprintln!(
+            "rask: `{builtin}` is both a task and a built-in command; running the built-in (use `rask --task {builtin}` for the task)"
+        );
+    }
+}
+
+fn report(result: Result<i32, hooks::HookError>) -> i32 {
     result.unwrap_or_else(|e| {
         eprintln!("rask: {e}");
         2
