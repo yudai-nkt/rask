@@ -44,3 +44,17 @@ hook pre-commit parallel=#true {
 pub fn fixture() -> Config {
     parse_str(SPEC_EXAMPLE, "rask.kdl").expect("spec example parses")
 }
+
+/// A temp project directory containing `rask.kdl` with the given content.
+pub fn project(kdl: &str) -> tempfile::TempDir {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::write(dir.path().join("rask.kdl"), kdl).unwrap();
+    dir
+}
+
+/// The `rask` binary, run in `dir`.
+pub fn rask(dir: &std::path::Path) -> assert_cmd::Command {
+    let mut cmd = assert_cmd::Command::cargo_bin("rask").unwrap();
+    cmd.current_dir(dir);
+    cmd
+}
