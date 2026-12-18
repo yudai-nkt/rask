@@ -160,6 +160,10 @@ fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: 
     {
         Ok(values) => values,
         Err(UsageError::Cli(e)) => {
+            if let Some(hint) = misplaced_global(&e, name, args) {
+                eprintln!("rask: {hint}");
+                return 2;
+            }
             let _ = e.print();
             return e.exit_code();
         }
@@ -182,4 +186,35 @@ fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: 
             2
         }
     }
+}
+
+/// Global options that change how a task runs, and so are easy to type after the task name.
+const TASK_GLOBALS: &[&str] = &["--dry-run", "--no-interactive", "--task"];
+
+/// When a task rejects an argument that is one of rask's own global options (the task has no
+/// input by that name, or clap would have accepted it), explain that it goes before the task.
+fn misplaced_global(error: &clap::Error, task: &str, args: &[String]) -> Option<String> {
+    use clap::error::{ContextKind, ContextValue, ErrorKind};
+    if error.kind() != ErrorKind::UnknownArgument {
+        return None;
+    }
+    let Some(ContextValue::String(arg)) = error.get(ContextKind::InvalidArg) else {
+        return None;
+    };
+    let option = arg.split('=').next().unwrap_or(arg);
+    if !TASK_GLOBALS.contains(&option) {
+        return None;
+    }
+    let rest: Vec<&str> = args
+        .iter()
+        .map(String::as_str)
+        .filter(|a| a != arg)
+        .collect();
+    let suggestion = std::iter::once(format!("rask {option} {task}"))
+        .chain(rest.iter().map(|a| a.to_string()))
+        .collect::<Vec<_>>()
+        .join(" ");
+    Some(format!(
+        "`{option}` is a rask option and must come before the task name: {suggestion}"
+    ))
 }
