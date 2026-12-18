@@ -235,7 +235,7 @@ built last.
 - `--dry-run` prints the exact command(s) a task would run with the given inputs. This
   answers "what exactly runs?" better than any syntax can.
 - `run` children reject wrong names with a fix suggestion (e.g. `option` inside `run` →
-  "did you mean `opt`?"); KDL v1-style values (`true`) get a "use `#true`" hint.
+  "did you mean `opt`?"). No KDL v1 detection or hints (decided by the author).
 - A `(var)` reference to an undeclared input, or `if=` naming a non-flag, is a config error.
 - Parallel hook execution runs all tasks to completion even if one fails; the hook exits
   non-zero if any failed.
