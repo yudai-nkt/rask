@@ -1,0 +1,32 @@
+# Reusable gate: every workflow calls this first and makes its other jobs `needs: pinact`,
+# so nothing runs unless all actions in the repository are pinned by full commit SHA.
+# The ast-grep rule `job-needs-pinact` enforces that every job declares `needs: pinact`.
+name: pinact
+
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  pinact:
+    name: Workflow policy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.2
+      - name: Actions are pinned by SHA
+        run: pinact run --check --verify-comment
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      - name: Every job needs pinact
+        run: |
+          ast-grep test --skip-snapshot-tests
+          ast-grep scan --no-ignore hidden .github/workflows

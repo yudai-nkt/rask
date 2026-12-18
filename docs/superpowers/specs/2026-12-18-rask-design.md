@@ -178,14 +178,14 @@ supported in v1. `upon` is the author's candidate if an engine is ever added; pa
   mirroring the CLI (`rask fmt src/ --write --config oxfmt.json`).
 - `changed "<glob>"` is a **condition**: if no staged file matches, the hook is skipped.
   Matching does not narrow what the tasks operate on. (Passing files to tasks is future work.)
-- `rask hooks install` writes a shim into `.git/hooks/<name>` that calls
+- `rask hook install` writes a shim into `.git/hooks/<name>` that calls
   `rask hook run <name>`.
 
 ## CLI behavior
 
 - `rask <task> [args...] [--flag] [--option value]...` runs a task (no `run` subcommand;
   this is a deliberate ergonomic point).
-- rask's own commands are ordinary subcommands (`rask init`, `rask hooks install`, ...).
+- rask's own commands are ordinary subcommands (`rask init`, `rask hook install`, ...); hook management is grouped under the single noun `hook` (`hook install`, `hook run`) (decided by the author).
   When a task name collides with a built-in (decided by the author):
   - `rask <name>` prints a warning to stderr and runs the **built-in**;
   - the global `--task` option forces task resolution: `rask --task <name>`.
@@ -244,7 +244,7 @@ built last.
 - Hooks always resolve their `task` entries as tasks (never built-ins).
 - In the agent JSON listing, a task whose name collides with a built-in shows its
   invocation with `--task`.
-- `rask hooks install` refuses to overwrite an existing non-rask hook without `--force`.
+- `rask hook install` refuses to overwrite an existing non-rask hook without `--force`.
 - Config errors are reported with source spans (via the `kdl` crate's miette diagnostics).
 
 ## Future ideas (not in v1)

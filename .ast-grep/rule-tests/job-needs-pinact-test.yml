@@ -1,0 +1,27 @@
+id: job-needs-pinact
+valid:
+  - |
+    jobs:
+      pinact:
+        uses: ./.github/workflows/pinact.yaml
+      scalar:
+        needs: pinact
+      flow:
+        needs: [pinact, scalar]
+      block:
+        needs:
+          - scalar
+          - pinact
+invalid:
+  - |
+    jobs:
+      missing:
+        runs-on: ubuntu-latest
+  - |
+    jobs:
+      other:
+        needs: build
+  - |
+    jobs:
+      lookalike:
+        needs: [build, pinact-extra]

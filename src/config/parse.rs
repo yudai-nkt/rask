@@ -1,0 +1,638 @@
+//! KDL document → [`Config`], with every validation rask applies to `rask.kdl`.
+
+// `ConfigError` carries the whole source for miette; it is built once per failed load, so its
+// size on the error path does not matter.
+#![allow(clippy::result_large_err)]
+
+use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
+use miette::{NamedSource, SourceSpan};
+
+use super::{
+    Config, ConfigError, DefaultValue, Hook, HookTask, HookValue, Input, InputKind, Piece,
+    PieceKind, PieceValue, Run, Task, ValueSpec, ValueType,
+};
+
+type Result<T> = std::result::Result<T, ConfigError>;
+
+pub fn parse_str(source: &str, file_name: &str) -> Result<Config> {
+    let cx = Cx {
+        src: NamedSource::new(file_name, source.to_string()),
+    };
+    let doc: KdlDocument = source.parse().map_err(|e: kdl::KdlError| {
+        let first = e.diagnostics.first();
+        ConfigError {
+            message: first
+                .and_then(|d| d.message.clone())
+                .unwrap_or_else(|| "invalid KDL".to_string()),
+            help: first.and_then(|d| d.help.clone()),
+            span: first.map(|d| d.span),
+            src: cx.src.clone(),
+        }
+    })?;
+    cx.document(&doc)
+}
+
+struct Cx {
+    src: NamedSource<String>,
+}
+
+impl Cx {
+    fn err(&self, message: impl Into<String>, span: SourceSpan) -> ConfigError {
+        ConfigError {
+            message: message.into(),
+            help: None,
+            span: Some(span),
+            src: self.src.clone(),
+        }
+    }
+
+    fn document(&self, doc: &KdlDocument) -> Result<Config> {
+        let mut tasks: Vec<Task> = Vec::new();
+        let mut hooks: Vec<Hook> = Vec::new();
+        let mut hook_nodes = Vec::new();
+        for node in doc.nodes() {
+            match node.name().value() {
+                "task" => {
+                    let task = self.task(node)?;
+                    if tasks.iter().any(|t| t.name == task.name) {
+                        return Err(self.err(
+                            format!("task `{}` is defined more than once", task.name),
+                            node.span(),
+                        ));
+                    }
+                    tasks.push(task);
+                }
+                "hook" => {
+                    let hook = self.hook(node)?;
+                    if hooks.iter().any(|h| h.name == hook.name) {
+                        return Err(self.err(
+                            format!("hook `{}` is defined more than once", hook.name),
+                            node.span(),
+                        ));
+                    }
+                    hooks.push(hook);
+                    hook_nodes.push(node);
+                }
+                other => {
+                    return Err(self.err(
+                        format!("unknown node `{other}`; expected `task` or `hook`"),
+                        node.span(),
+                    ));
+                }
+            }
+        }
+        let config = Config { tasks, hooks };
+        for (hook, node) in config.hooks.iter().zip(hook_nodes) {
+            self.check_hook(&config, hook, node)?;
+        }
+        Ok(config)
+    }
+
+    fn hook(&self, node: &KdlNode) -> Result<Hook> {
+        let name = self.name_arg(node)?;
+        if !GIT_HOOKS.contains(&name.as_str()) {
+            return Err(self.err(format!("unknown git hook `{name}`"), node.span()));
+        }
+        let mut parallel = false;
+        for entry in node.entries() {
+            match entry.name().map(|n| n.value()) {
+                None if entry.value().as_string() == Some(&name) => {}
+                Some("parallel") => {
+                    parallel = entry.value().as_bool().ok_or_else(|| {
+                        self.err("`parallel` takes #true or #false", entry.span())
+                    })?;
+                }
+                Some(other) => {
+                    return Err(self.err(format!("unknown property `{other}`"), entry.span()));
+                }
+                None => return Err(self.err("`hook` takes one name", entry.span())),
+            }
+        }
+        let mut tasks = Vec::new();
+        let mut changed = None;
+        for child in children(node) {
+            match child.name().value() {
+                "task" => tasks.push(self.hook_task(child)?),
+                "changed" => {
+                    if name != "pre-commit" {
+                        return Err(
+                            self.err("`changed` is only supported in `pre-commit`", child.span())
+                        );
+                    }
+                    changed = Some(self.name_arg(child)?);
+                }
+                other => {
+                    return Err(self.err(
+                        format!("unknown node `{other}` in hook; expected `task` or `changed`"),
+                        child.span(),
+                    ));
+                }
+            }
+        }
+        Ok(Hook {
+            name,
+            parallel,
+            tasks,
+            changed,
+        })
+    }
+
+    fn hook_task(&self, node: &KdlNode) -> Result<HookTask> {
+        let mut entries = node.entries().iter();
+        let task = entries
+            .next()
+            .filter(|e| e.name().is_none())
+            .and_then(|e| e.value().as_string())
+            .ok_or_else(|| self.err("`task` needs a task name", node.span()))?
+            .to_string();
+        let mut args = Vec::new();
+        let mut props = Vec::new();
+        for entry in entries {
+            let value = match entry.value() {
+                KdlValue::Bool(b) => HookValue::Bool(*b),
+                KdlValue::String(s) => HookValue::Text(s.clone()),
+                KdlValue::Integer(i) => HookValue::Text(i.to_string()),
+                _ => return Err(self.err("expected a string, int or boolean", entry.span())),
+            };
+            match (entry.name(), value) {
+                (Some(key), value) => props.push((key.value().to_string(), value)),
+                (None, HookValue::Text(text)) => args.push(text),
+                (None, HookValue::Bool(_)) => {
+                    return Err(self.err("arg values must be strings or ints", entry.span()));
+                }
+            }
+        }
+        Ok(HookTask { task, args, props })
+    }
+
+    /// Hook entries must name existing tasks, and their properties must match the task's inputs.
+    fn check_hook(&self, config: &Config, hook: &Hook, node: &KdlNode) -> Result<()> {
+        let entries = children(node).filter(|c| c.name().value() == "task");
+        for (entry, child) in hook.tasks.iter().zip(entries) {
+            let Some(task) = config.task(&entry.task) else {
+                return Err(self.err(
+                    format!(
+                        "hook `{}` refers to unknown task `{}`",
+                        hook.name, entry.task
+                    ),
+                    child.span(),
+                ));
+            };
+            for (key, value) in &entry.props {
+                let span = child
+                    .entries()
+                    .iter()
+                    .find(|e| e.name().is_some_and(|n| n.value() == key))
+                    .map_or(child.span(), |e| e.span());
+                match task.input(key).map(|i| i.kind) {
+                    Some(InputKind::Flag) => {
+                        if !matches!(value, HookValue::Bool(_)) {
+                            return Err(
+                                self.err(format!("flag `{key}` takes #true or #false"), span)
+                            );
+                        }
+                    }
+                    Some(InputKind::Option) => {
+                        if matches!(value, HookValue::Bool(_)) {
+                            return Err(
+                                self.err(format!("option `{key}` takes a string or int"), span)
+                            );
+                        }
+                    }
+                    _ => {
+                        return Err(self.err(
+                            format!("task `{}` has no flag or option `{key}`", task.name),
+                            span,
+                        ));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn task(&self, node: &KdlNode) -> Result<Task> {
+        let name = self.name_arg(node)?;
+        let mut task = Task {
+            name,
+            desc: self.desc(node)?,
+            inputs: Vec::new(),
+            runs: Vec::new(),
+        };
+        let mut runs = Vec::new();
+        for child in children(node) {
+            match child.name().value() {
+                "flag" | "option" | "arg" => {
+                    let input = self.input(child)?;
+                    if task.input(&input.name).is_some() {
+                        return Err(self.err(
+                            format!("`{}` is declared more than once", input.name),
+                            child.span(),
+                        ));
+                    }
+                    if input.kind == InputKind::Arg {
+                        self.check_arg_order(&task, &input, child)?;
+                    }
+                    task.inputs.push(input);
+                }
+                "run" => {
+                    runs.push(child);
+                    task.runs.push(self.run(child)?);
+                }
+                other => {
+                    return Err(self.err(
+                        format!(
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg` or `run`"
+                        ),
+                        child.span(),
+                    ));
+                }
+            }
+        }
+        if task.runs.is_empty() {
+            return Err(self.err(format!("task `{}` has no `run`", task.name), node.span()));
+        }
+        for run in runs {
+            self.check_references(&task, run)?;
+        }
+        Ok(task)
+    }
+
+    fn check_arg_order(&self, task: &Task, input: &Input, node: &KdlNode) -> Result<()> {
+        let Some(prev) = task.inputs.iter().rev().find(|i| i.kind == InputKind::Arg) else {
+            return Ok(());
+        };
+        let prev_spec = prev.spec.as_ref().expect("args have a spec");
+        if prev_spec.variadic {
+            return Err(self.err(
+                format!("variadic arg `{}` must be the last arg", prev.name),
+                node.span(),
+            ));
+        }
+        let required = input
+            .spec
+            .as_ref()
+            .is_some_and(|s| s.default == DefaultValue::Required);
+        if required && prev_spec.default != DefaultValue::Required {
+            return Err(self.err(
+                format!(
+                    "required arg `{}` cannot follow optional arg `{}`",
+                    input.name, prev.name
+                ),
+                node.span(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn input(&self, node: &KdlNode) -> Result<Input> {
+        let kind = match node.name().value() {
+            "flag" => InputKind::Flag,
+            "option" => InputKind::Option,
+            _ => InputKind::Arg,
+        };
+        let name = self.name_arg(node)?;
+        let args: Vec<&KdlEntry> = node
+            .entries()
+            .iter()
+            .filter(|e| e.name().is_none())
+            .collect();
+        let prop = |key: &str| {
+            node.entries()
+                .iter()
+                .find(|e| e.name().is_some_and(|n| n.value() == key))
+        };
+
+        for entry in node.entries() {
+            let Some(key) = entry.name() else { continue };
+            let allowed = match key.value() {
+                "desc" => true,
+                "default" => kind != InputKind::Flag,
+                "variadic" => kind == InputKind::Arg,
+                _ => false,
+            };
+            if !allowed {
+                let message = match (kind, key.value()) {
+                    (InputKind::Flag, "default") => "`flag` takes no type or default".to_string(),
+                    (_, "variadic") => "`variadic` is only allowed on `arg`".to_string(),
+                    (_, other) => format!("unknown property `{other}`"),
+                };
+                return Err(self.err(message, entry.span()));
+            }
+        }
+
+        let desc = self.desc(node)?;
+        if kind == InputKind::Flag {
+            if let Some(extra) = args.get(1) {
+                return Err(self.err("`flag` takes no type or default", extra.span()));
+            }
+            if children(node).next().is_some() {
+                return Err(self.err("`flag` takes no children", node.span()));
+            }
+            return Ok(Input {
+                kind,
+                name,
+                desc,
+                spec: None,
+            });
+        }
+
+        let ty_entry = args.get(1).ok_or_else(|| {
+            self.err(
+                format!("`{}` needs a type (`string` or `int`)", node.name().value()),
+                node.span(),
+            )
+        })?;
+        let ty = match ty_entry.value().as_string() {
+            Some("string") => ValueType::String,
+            Some("int") => ValueType::Int,
+            _ => {
+                return Err(self.err(
+                    format!(
+                        "unknown type `{}`; expected `string` or `int`",
+                        literal_text(ty_entry.value())
+                    ),
+                    ty_entry.span(),
+                ));
+            }
+        };
+        if let Some(extra) = args.get(2) {
+            return Err(self.err("unexpected value", extra.span()));
+        }
+
+        let variadic = match prop("variadic") {
+            None => false,
+            Some(e) => e
+                .value()
+                .as_bool()
+                .ok_or_else(|| self.err("`variadic` takes #true or #false", e.span()))?,
+        };
+
+        let mut choices = Vec::new();
+        for child in children(node) {
+            if child.name().value() != "choices" {
+                return Err(self.err(
+                    format!(
+                        "unknown node `{}`; expected `choices`",
+                        child.name().value()
+                    ),
+                    child.span(),
+                ));
+            }
+            for entry in child.entries() {
+                if entry.name().is_some() {
+                    return Err(self.err("`choices` takes values only", entry.span()));
+                }
+                choices.push(self.scalar(entry, ty, &name)?);
+            }
+        }
+
+        let default = match prop("default") {
+            None => DefaultValue::Required,
+            Some(e) if e.value().is_null() => DefaultValue::Null,
+            Some(e) => {
+                let value = self.default_value(e, ty, &name)?;
+                if !choices.is_empty() && !choices.contains(&value) {
+                    return Err(self.err(
+                        format!("default for `{name}` is not one of its choices"),
+                        e.span(),
+                    ));
+                }
+                DefaultValue::Value(value)
+            }
+        };
+
+        Ok(Input {
+            kind,
+            name,
+            desc,
+            spec: Some(ValueSpec {
+                ty,
+                default,
+                variadic,
+                choices,
+            }),
+        })
+    }
+
+    fn default_value(&self, entry: &KdlEntry, ty: ValueType, name: &str) -> Result<String> {
+        self.scalar(entry, ty, name).map_err(|_| {
+            self.err(
+                format!("default for `{name}` is not {}", ty_article(ty)),
+                entry.span(),
+            )
+        })
+    }
+
+    /// A string or integer literal checked against `ty`, as text.
+    fn scalar(&self, entry: &KdlEntry, ty: ValueType, name: &str) -> Result<String> {
+        let text = match entry.value() {
+            KdlValue::String(s) => s.clone(),
+            KdlValue::Integer(i) => i.to_string(),
+            _ => {
+                return Err(self.err(
+                    format!("value for `{name}` must be a string or int"),
+                    entry.span(),
+                ));
+            }
+        };
+        if ty == ValueType::Int && text.parse::<i64>().is_err() {
+            return Err(self.err(
+                format!("`{text}` is not an int (for `{name}`)"),
+                entry.span(),
+            ));
+        }
+        Ok(text)
+    }
+
+    fn run(&self, node: &KdlNode) -> Result<Run> {
+        let mut args = node.entries().iter().filter(|e| e.name().is_none());
+        let base = args
+            .next()
+            .and_then(|e| e.value().as_string())
+            .ok_or_else(|| self.err("`run` needs a command string", node.span()))?;
+        if let Some(extra) = args.next() {
+            return Err(self.err("`run` takes one command string", extra.span()));
+        }
+        if let Some(prop) = node.entries().iter().find(|e| e.name().is_some()) {
+            return Err(self.err("`run` takes no properties", prop.span()));
+        }
+        let pieces = children(node)
+            .map(|c| self.piece(c))
+            .collect::<Result<_>>()?;
+        Ok(Run {
+            base: base.to_string(),
+            pieces,
+        })
+    }
+
+    fn piece(&self, node: &KdlNode) -> Result<Piece> {
+        let kind = match node.name().value() {
+            "opt" => PieceKind::Opt,
+            "pos" => PieceKind::Pos,
+            other => {
+                let mut e = self.err(
+                    format!("unknown node `{other}` in `run`; expected `opt` or `pos`"),
+                    node.span(),
+                );
+                e.help = match other {
+                    "option" | "flag" => Some("did you mean `opt`?".to_string()),
+                    "arg" | "positional" => Some("did you mean `pos`?".to_string()),
+                    _ => None,
+                };
+                return Err(e);
+            }
+        };
+        let mut values = Vec::new();
+        let mut cond = None;
+        for entry in node.entries() {
+            if let Some(key) = entry.name() {
+                if key.value() != "if" {
+                    return Err(
+                        self.err(format!("unknown property `{}`", key.value()), entry.span())
+                    );
+                }
+                let flag = entry
+                    .value()
+                    .as_string()
+                    .ok_or_else(|| self.err("`if` must name a flag", entry.span()))?;
+                cond = Some(flag.to_string());
+                continue;
+            }
+            let text = match entry.value() {
+                KdlValue::String(s) => s.clone(),
+                KdlValue::Integer(i) => i.to_string(),
+                _ => return Err(self.err("expected a string or int", entry.span())),
+            };
+            values.push(match entry.ty().map(|t| t.value()) {
+                None => PieceValue::Literal(text),
+                Some("var") => PieceValue::Var(text),
+                Some(other) => {
+                    return Err(self.err(
+                        format!("unknown annotation `({other})`; expected `(var)`"),
+                        entry.span(),
+                    ));
+                }
+            });
+        }
+        if values.is_empty() {
+            return Err(self.err(
+                format!("`{}` needs at least one value", node.name().value()),
+                node.span(),
+            ));
+        }
+        Ok(Piece { kind, values, cond })
+    }
+
+    /// `(var)` must name an option or arg, and `if=` must name a flag, of this task.
+    fn check_references(&self, task: &Task, run: &KdlNode) -> Result<()> {
+        for piece in children(run) {
+            for entry in piece.entries() {
+                if entry.name().is_some_and(|n| n.value() == "if") {
+                    let name = entry.value().as_string().unwrap_or_default();
+                    if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
+                        return Err(self.err(format!("`if={name}` must name a flag"), entry.span()));
+                    }
+                } else if entry.ty().is_some_and(|t| t.value() == "var") {
+                    let name = entry.value().as_string().unwrap_or_default();
+                    match task.input(name) {
+                        None => {
+                            return Err(self.err(
+                                format!("`(var){name}` does not refer to a declared option or arg"),
+                                entry.span(),
+                            ));
+                        }
+                        Some(i) if i.kind == InputKind::Flag => {
+                            return Err(self.err(
+                                format!("flag `{name}` cannot be used as a value; use `if={name}`"),
+                                entry.span(),
+                            ));
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// The node's first argument, which must be a string.
+    fn name_arg(&self, node: &KdlNode) -> Result<String> {
+        node.entries()
+            .iter()
+            .find(|e| e.name().is_none())
+            .and_then(|e| e.value().as_string())
+            .map(str::to_string)
+            .ok_or_else(|| {
+                self.err(
+                    format!("`{}` needs a name", node.name().value()),
+                    node.span(),
+                )
+            })
+    }
+
+    fn desc(&self, node: &KdlNode) -> Result<Option<String>> {
+        match node
+            .entries()
+            .iter()
+            .find(|e| e.name().is_some_and(|n| n.value() == "desc"))
+        {
+            None => Ok(None),
+            Some(e) => e
+                .value()
+                .as_string()
+                .map(|s| Some(s.to_string()))
+                .ok_or_else(|| self.err("`desc` must be a string", e.span())),
+        }
+    }
+}
+
+/// Hook names git invokes (githooks(5)).
+const GIT_HOOKS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
+
+fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
+    node.children().into_iter().flat_map(|d| d.nodes())
+}
+
+fn literal_text(value: &KdlValue) -> String {
+    match value {
+        KdlValue::String(s) => s.clone(),
+        other => other.to_string(),
+    }
+}
+
+fn ty_article(ty: ValueType) -> &'static str {
+    match ty {
+        ValueType::String => "a string",
+        ValueType::Int => "an int",
+    }
+}
