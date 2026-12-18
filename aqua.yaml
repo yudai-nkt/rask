@@ -13,3 +13,4 @@ registries:
   ref: v4.607.0 # renovate: depName=aquaproj/aqua-registry
 packages:
 - name: suzuki-shunsuke/pinact@v5.0.2
+- name: ast-grep/ast-grep@0.51.4

@@ -1,6 +1,26 @@
 {
   "checksums": [
     {
+      "id": "github_release/github.com/ast-grep/ast-grep/0.51.4/app-aarch64-apple-darwin.zip",
+      "checksum": "84F40ECF1732D4C3ADF62A1A5E4B4D02F825F05CF82ACDFCD71A85E7100FEA2C",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ast-grep/ast-grep/0.51.4/app-aarch64-unknown-linux-gnu.zip",
+      "checksum": "F69F77886E2FACAF1EF953566F2DC50CBDC8A6EE0F491D77BBB213443FC7113B",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ast-grep/ast-grep/0.51.4/app-x86_64-apple-darwin.zip",
+      "checksum": "AC58607739258F84BCFA3CA1DAC5CFFF91F264135A9ADE70893F4D2BAE826FF3",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/ast-grep/ast-grep/0.51.4/app-x86_64-unknown-linux-gnu.zip",
+      "checksum": "D45E3E09868FE7FEDA84A8D3EA507529C651B5A251E4A39B628A4030180B02E1",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/suzuki-shunsuke/pinact/v5.0.2/pinact_darwin_amd64.tar.gz",
       "checksum": "8FB6A0EE87B59BC2778371527C58A46073D5E289919BBD1C2559EFF7EFEB74E3",
       "algorithm": "sha256"
