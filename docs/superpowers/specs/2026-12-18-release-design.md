@@ -57,9 +57,11 @@ are rask tasks, so releases dogfood rask.
      `id-token: write`); skipped when that version already exists on crates.io.
   Permissions are least-privilege per job; all actions SHA-pinned.
 - **First release (manual steps, by the author)**: crates.io trusted publishing needs the
-  crate to exist, so `v0.1.0` is published once by hand (`cargo publish` with a token
-  scoped `publish-new`), then the trusted publisher is configured on crates.io, then the
-  `v0.1.0` tag is pushed (the workflow builds binaries; `publish` skips the existing version).
+  crate to exist. The `v0.1.0` tag is pushed first (builds and the GitHub Release must
+  succeed; the `publish` job fails as expected), then `v0.1.0` is published by hand from
+  the tag with a `publish-new` token, the trusted publisher is configured, and `publish` is
+  re-run (it skips the existing version). Tag-first was decided by the author so the crate
+  and the release always come from the same commit.
 
 ## Non-goals
 

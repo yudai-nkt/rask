@@ -15,18 +15,23 @@ $ rask dist aarch64-apple-darwin   # writes dist/rask-v0.1.0-aarch64-apple-darwi
 ## First release (v0.1.0, once)
 
 crates.io Trusted Publishing can only be configured for a crate that already exists, so the
-first version is published by hand.
+first version is published by hand. The tag goes first, so the crate is published from the
+exact commit the workflow has already built and released.
 
-1. Create a crates.io API token with the `publish-new` scope.
-2. On a clean `main` at the release commit, run `cargo publish --locked` with that token
-   (`CARGO_REGISTRY_TOKEN=... cargo publish --locked`). This claims the `rask-cli` name.
-3. On crates.io, open the `rask-cli` crate settings and add a trusted publisher:
+1. Push the tag on the release commit of `main`: `git tag v0.1.0 && git push origin v0.1.0`.
+2. Check the workflow run: `check` and all four builds pass, and the GitHub Release has
+   four archives and the checksums file. If `check` or a build fails, nothing has been
+   published yet; fix it and re-tag (see below).
+3. The `crates.io` job fails. This is expected: the crate does not exist yet, so Trusted
+   Publishing cannot authenticate.
+4. Create a crates.io API token with the `publish-new` scope, then publish from the tag:
+   `git checkout v0.1.0 && CARGO_REGISTRY_TOKEN=... cargo publish --locked`.
+   This claims the `rask-cli` name.
+5. On crates.io, open the `rask-cli` crate settings and add a trusted publisher:
    GitHub, owner `yudai-nkt`, repository `rask`, workflow `release.yaml` (no environment).
-4. Push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
-5. Check the workflow run: all four builds pass, the GitHub Release has four archives and
-   the checksums file, and the `crates.io` job logs
-   `rask-cli 0.1.0 already on crates.io; skipping`.
-6. Revoke the API token from step 1.
+6. Re-run the `crates.io` job. It logs `rask-cli 0.1.0 already on crates.io; skipping` and
+   the workflow succeeds.
+7. Revoke the API token from step 4.
 
 ## Every later release
 
