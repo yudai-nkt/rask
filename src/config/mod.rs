@@ -135,6 +135,7 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
 }
 
 /// Reads and parses a config file.
+#[allow(clippy::result_large_err)] // see parse.rs
 pub fn load(path: &Path) -> Result<Config, ConfigError> {
     let source = std::fs::read_to_string(path).map_err(|e| ConfigError {
         message: format!("cannot read {}: {e}", path.display()),

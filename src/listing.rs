@@ -2,6 +2,7 @@
 
 use serde_json::{json, Value};
 
+use crate::cli::BUILTINS;
 use crate::config::{Config, DefaultValue, Input, InputKind, Task, ValueType};
 
 pub fn listing(config: &Config) -> Value {
@@ -12,7 +13,11 @@ fn task(task: &Task) -> Value {
     json!({
         "name": task.name,
         "desc": task.desc,
-        "invocation": format!("rask {}", task.name),
+        "invocation": if BUILTINS.contains(&task.name.as_str()) {
+            format!("rask --task {}", task.name)
+        } else {
+            format!("rask {}", task.name)
+        },
         "inputs": task.inputs.iter().map(input).collect::<Vec<_>>(),
     })
 }

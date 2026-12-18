@@ -110,6 +110,11 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         return 2;
     };
     if !cli.task && BUILTINS.contains(&name.as_str()) {
+        if config.task(name).is_some() {
+            eprintln!(
+                "rask: `{name}` is both a task and a built-in command; running the built-in (use `rask --task {name}` for the task)"
+            );
+        }
         return run_builtin(&config, &root, &cli.rest);
     }
     run_task(&config, &root, name, task_args, cli.dry_run)

@@ -1,5 +1,9 @@
 //! KDL document → [`Config`], with every validation rask applies to `rask.kdl`.
 
+// `ConfigError` carries the whole source for miette; it is built once per failed load, so its
+// size on the error path does not matter.
+#![allow(clippy::result_large_err)]
+
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
