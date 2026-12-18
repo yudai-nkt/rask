@@ -1,7 +1,7 @@
 # rask — design
 
 Date: 2026-12-18
-Status: draft (awaiting approval)
+Status: approved
 
 ## Intent
 
@@ -189,7 +189,10 @@ supported in v1. `upon` is the author's candidate if an engine is ever added; pa
   When a task name collides with a built-in (decided by the author):
   - `rask <name>` prints a warning to stderr and runs the **built-in**;
   - the global `--task` option forces task resolution: `rask --task <name>`.
-  - The behavior may later differ between humans and agents.
+  - The behavior may later differ between humans and agents (e.g. erroring instead of
+    running the built-in in non-TTY runs, so unattended runs never "succeed" doing the
+    wrong thing). Not in v1.
+  - Built-in names are not final (e.g. `init` may become `scaffold` to reduce collisions).
 - `rask` with no task:
   - **Human (TTY):** interactive UI — pick a task, then fill in its inputs.
   - **Agent / non-TTY:** print the task list as JSON to **stderr** and exit non-zero.
@@ -243,6 +246,10 @@ built last.
   invocation with `--task`.
 - `rask hooks install` refuses to overwrite an existing non-rask hook without `--force`.
 - Config errors are reported with source spans (via the `kdl` crate's miette diagnostics).
+
+## Future ideas (not in v1)
+
+- A config check command that validates `rask.kdl` (including tasks shadowing built-ins).
 
 ## Open (author's call)
 
