@@ -1,5 +1,6 @@
 #!/bin/sh
-# Prints the package version from Cargo.toml.
+# Prints the rask-cli package version, as Cargo resolves it.
 set -eu
 cd "$(dirname "$0")/.."
-awk -F'"' '/^\[/ { in_package = ($0 == "[package]") } in_package && /^version *=/ { print $2; exit }' Cargo.toml
+cargo metadata --no-deps --format-version 1 --locked |
+  jq -er '.packages[] | select(.name == "rask-cli") | .version'
