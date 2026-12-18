@@ -6,7 +6,7 @@ use std::os::unix::fs::PermissionsExt;
 #[test]
 fn installs_shim() {
     let p = git_project(SPEC_EXAMPLE);
-    rask(p.path()).args(["hooks", "install"]).assert().success();
+    rask(p.path()).args(["hook", "install"]).assert().success();
     let path = p.path().join(".git/hooks/pre-commit");
     assert_eq!(
         std::fs::read_to_string(&path).unwrap(),
@@ -24,7 +24,7 @@ fn refuses_foreign_hook_without_force() {
     let path = p.path().join(".git/hooks/pre-commit");
     std::fs::write(&path, "#!/bin/sh\necho mine\n").unwrap();
     rask(p.path())
-        .args(["hooks", "install"])
+        .args(["hook", "install"])
         .assert()
         .code(2)
         .stderr(predicate::str::contains("refusing to overwrite"));
@@ -33,7 +33,7 @@ fn refuses_foreign_hook_without_force() {
         "#!/bin/sh\necho mine\n"
     );
     rask(p.path())
-        .args(["hooks", "install", "--force"])
+        .args(["hook", "install", "--force"])
         .assert()
         .success();
     assert!(
@@ -46,6 +46,6 @@ fn refuses_foreign_hook_without_force() {
 #[test]
 fn reinstall_over_own_shim_is_fine() {
     let p = git_project(SPEC_EXAMPLE);
-    rask(p.path()).args(["hooks", "install"]).assert().success();
-    rask(p.path()).args(["hooks", "install"]).assert().success();
+    rask(p.path()).args(["hook", "install"]).assert().success();
+    rask(p.path()).args(["hook", "install"]).assert().success();
 }

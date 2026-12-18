@@ -19,7 +19,7 @@ fn run_shim(repo: &std::path::Path, hook: &str, args: &[&str]) -> std::process::
 #[test]
 fn shim_accepts_arguments_git_passes() {
     let p = git_project("task a { run \"touch ran\" }\nhook pre-push { task a }");
-    rask(p.path()).args(["hooks", "install"]).assert().success();
+    rask(p.path()).args(["hook", "install"]).assert().success();
     let out = run_shim(
         p.path(),
         "pre-push",
@@ -44,7 +44,7 @@ fn hooks_work_when_config_is_in_a_subdirectory() {
         "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"src/**/*.ts\" }",
     )
     .unwrap();
-    rask(&web).args(["hooks", "install"]).assert().success();
+    rask(&web).args(["hook", "install"]).assert().success();
     std::fs::write(web.join("src/a.ts"), "x").unwrap();
     let ok = std::process::Command::new("git")
         .args(["add", "web/src/a.ts"])

@@ -10,7 +10,7 @@ use crate::{exec, hooks, interactive, listing, render};
 
 /// Names that `rask <name>` resolves to a built-in command rather than a task
 /// (`help` is clap's automatic help subcommand).
-pub const BUILTINS: &[&str] = &["hooks", "hook", "help"];
+pub const BUILTINS: &[&str] = &["hook", "help"];
 
 /// What the binary knows about its surroundings.
 pub struct Env {
@@ -43,12 +43,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// Manage git hook shims
-    Hooks {
-        #[command(subcommand)]
-        command: HooksCommand,
-    },
-    /// Run a hook defined in rask.kdl
+    /// Install and run git hooks defined in rask.kdl
     Hook {
         #[command(subcommand)]
         command: HookCommand,
@@ -59,17 +54,13 @@ enum Command {
 }
 
 #[derive(Subcommand)]
-enum HooksCommand {
+enum HookCommand {
     /// Install a shim in .git/hooks for every hook in rask.kdl
     Install {
         /// Overwrite hooks that were not installed by rask
         #[arg(long)]
         force: bool,
     },
-}
-
-#[derive(Subcommand)]
-enum HookCommand {
     /// Run the named hook
     Run {
         name: String,
@@ -105,20 +96,19 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
 
     let words = match (cli.task, cli.command) {
         (Some(words), _) | (None, Some(Command::Task(words))) => words,
-        (None, Some(Command::Hooks { command })) => {
-            warn_if_shadowed(&config, "hooks");
-            let HooksCommand::Install { force } = command;
-            return report(hooks::install(&config, &root, force).map(|paths| {
-                for path in paths {
-                    eprintln!("rask: installed {}", path.display());
-                }
-                0
-            }));
-        }
         (None, Some(Command::Hook { command })) => {
             warn_if_shadowed(&config, "hook");
-            let HookCommand::Run { name, .. } = command;
-            return report(hooks::run_hook(&config, &root, &name));
+            return report(match command {
+                HookCommand::Install { force } => {
+                    hooks::install(&config, &root, force).map(|paths| {
+                        for path in paths {
+                            eprintln!("rask: installed {}", path.display());
+                        }
+                        0
+                    })
+                }
+                HookCommand::Run { name, .. } => hooks::run_hook(&config, &root, &name),
+            });
         }
         (None, None) => return no_task(&config, &root, cli.dry_run, interactive),
     };

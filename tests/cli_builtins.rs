@@ -6,7 +6,7 @@ use predicates::prelude::*;
 fn builtin_help_works_without_config() {
     let d = tempfile::tempdir().unwrap();
     rask(d.path())
-        .args(["hooks", "--help"])
+        .args(["hook", "--help"])
         .assert()
         .success()
         .stdout(predicate::str::contains("install"));
@@ -17,7 +17,7 @@ fn top_level_help_lists_builtins_as_commands() {
     let d = tempfile::tempdir().unwrap();
     rask(d.path()).arg("--help").assert().success().stdout(
         predicate::str::contains("Commands:")
-            .and(predicate::str::contains("Manage git hook shims"))
+            .and(predicate::str::contains("Install and run git hooks defined in rask.kdl"))
             .and(predicate::str::contains("rask [OPTIONS] <TASK> [ARGS]...")),
     );
 }
