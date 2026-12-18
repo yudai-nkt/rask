@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
-use crate::config::{self, Config};
+use crate::config::{self, Config, Task};
 use crate::invocation::{self, UsageError};
-use crate::{exec, hooks, listing, render};
+use crate::{exec, hooks, interactive, listing, render};
 
 /// Names that `rask <name>` resolves to a built-in command rather than a task.
 pub const BUILTINS: &[&str] = &["hooks", "hook"];
@@ -110,8 +110,17 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
             eprintln!("{json}");
             return 2;
         }
-        eprintln!("rask: no task given");
-        return 2;
+        let mut prompter = interactive::TerminalPrompter;
+        let picked = match interactive::choose_task(&config, &mut prompter) {
+            Ok(i) => &config.tasks[i],
+            Err(e) => return prompt_failed(e),
+        };
+        let provided =
+            match interactive::fill_inputs(picked, Default::default(), false, &mut prompter) {
+                Ok(provided) => provided,
+                Err(e) => return prompt_failed(e),
+            };
+        return execute(picked, provided, &root, cli.dry_run);
     };
     if !cli.task && BUILTINS.contains(&name.as_str()) {
         if config.task(name).is_some() {
@@ -121,7 +130,8 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         }
         return run_builtin(&config, &root, &cli.rest);
     }
-    run_task(&config, &root, name, task_args, cli.dry_run)
+    let interactive = env.interactive && !cli.no_interactive;
+    run_task(&config, &root, name, task_args, cli.dry_run, interactive)
 }
 
 fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
@@ -151,14 +161,20 @@ fn run_builtin(config: &Config, root: &Path, words: &[String]) -> i32 {
     })
 }
 
-fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: bool) -> i32 {
+fn run_task(
+    config: &Config,
+    root: &Path,
+    name: &str,
+    args: &[String],
+    dry_run: bool,
+    interactive: bool,
+) -> i32 {
     let Some(task) = config.task(name) else {
         eprintln!("rask: unknown task `{name}`");
         return 2;
     };
-    let values = match invocation::parse_args(task, args).and_then(|p| invocation::resolve(task, p))
-    {
-        Ok(values) => values,
+    let mut provided = match invocation::parse_args(task, args) {
+        Ok(provided) => provided,
         Err(UsageError::Cli(e)) => {
             if let Some(hint) = misplaced_global(&e, name, args) {
                 eprintln!("rask: {hint}");
@@ -167,6 +183,25 @@ fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: 
             let _ = e.print();
             return e.exit_code();
         }
+        Err(e) => {
+            eprintln!("rask: {e}");
+            return 2;
+        }
+    };
+    if interactive && !invocation::missing_required(task, &provided).is_empty() {
+        let mut prompter = interactive::TerminalPrompter;
+        provided = match interactive::fill_inputs(task, provided, true, &mut prompter) {
+            Ok(provided) => provided,
+            Err(e) => return prompt_failed(e),
+        };
+    }
+    execute(task, provided, root, dry_run)
+}
+
+/// Resolves defaults, then prints (`--dry-run`) or runs the task's commands.
+fn execute(task: &Task, provided: invocation::Provided, root: &Path, dry_run: bool) -> i32 {
+    let values = match invocation::resolve(task, provided) {
+        Ok(values) => values,
         Err(e) => {
             eprintln!("rask: {e}");
             return 2;
@@ -183,6 +218,17 @@ fn run_task(config: &Config, root: &Path, name: &str, args: &[String], dry_run: 
         Ok(code) => code,
         Err(e) => {
             eprintln!("rask: cannot run `sh`: {e}");
+            2
+        }
+    }
+}
+
+/// Esc / Ctrl-C ends rask quietly with 130; other prompt failures are reported.
+fn prompt_failed(e: interactive::PromptError) -> i32 {
+    match e {
+        interactive::PromptError::Cancelled => 130,
+        interactive::PromptError::Io(msg) => {
+            eprintln!("rask: {msg}");
             2
         }
     }
