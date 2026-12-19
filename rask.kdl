@@ -22,8 +22,9 @@ task test desc="run tests" {
 
 task pin desc="pin GitHub Actions by full commit SHA" {
   flag check desc="only check pins and version comments; do not edit"
+  env GITHUB_TOKEN default=(cmd)"gh auth token"
 
-  run #"GITHUB_TOKEN="${GITHUB_TOKEN:-$(gh auth token)}" pinact run"# {
+  run "pinact run" {
     opt "--check" "--verify-comment" if=check
   }
 }

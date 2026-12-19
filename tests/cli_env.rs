@@ -66,3 +66,109 @@ fn dry_run_exports_round_trip_through_sh() {
         }
     }
 }
+
+fn stdout_of(dir: &std::path::Path, args: &[&str], env: &[(&str, &str)]) -> String {
+    let mut cmd = rask(dir);
+    cmd.args(args).env_remove("A");
+    for (k, v) in env {
+        cmd.env(k, v);
+    }
+    String::from_utf8(cmd.assert().success().get_output().stdout.clone()).unwrap()
+}
+
+#[test]
+fn sets_literal_and_var() {
+    let p = project(
+        "task t {\n option level string default=\"info\"\n env A \"x\"\n env B (var)level\n run #\"printf '%s %s' \"$A\" \"$B\"\"#\n}",
+    );
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "x info");
+    assert_eq!(
+        stdout_of(p.path(), &["t", "--level", "debug"], &[]),
+        "x debug"
+    );
+}
+
+#[test]
+fn env_applies_to_every_run() {
+    let p = project(
+        "task t {\n env A \"x\"\n run #\"printf '%s' \"$A\"\"#\n run #\"printf '%s' \"$A\"\"#\n}",
+    );
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "xx");
+}
+
+#[test]
+fn overrides_inherited_value() {
+    let p = project("task t {\n env A \"x\"\n run #\"printf '%s' \"$A\"\"#\n}");
+    assert_eq!(stdout_of(p.path(), &["t"], &[("A", "outer")]), "x");
+}
+
+#[test]
+fn default_keeps_inherited_value() {
+    let p = project("task t {\n env A default=\"x\"\n run #\"printf '%s' \"$A\"\"#\n}");
+    assert_eq!(stdout_of(p.path(), &["t"], &[("A", "outer")]), "outer");
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "x");
+}
+
+#[test]
+fn default_applies_when_inherited_value_is_empty() {
+    let p = project("task t {\n env A default=\"x\"\n run #\"printf '%s' \"$A\"\"#\n}");
+    assert_eq!(stdout_of(p.path(), &["t"], &[("A", "")]), "x");
+}
+
+#[test]
+fn default_cmd_runs_only_when_needed() {
+    let p = project(
+        "task t {\n env A default=(cmd)\"touch ran; echo v\"\n run #\"printf '%s' \"$A\"\"#\n}",
+    );
+    assert_eq!(stdout_of(p.path(), &["t"], &[("A", "outer")]), "outer");
+    assert!(!p.path().join("ran").exists());
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "v");
+    assert!(p.path().join("ran").exists());
+}
+
+#[test]
+fn cmd_strips_only_trailing_newlines() {
+    let p = project(
+        "task t {\n env A (cmd)#\"printf 'a\\nb\\n\\n'\"#\n run #\"printf '[%s]' \"$A\"\"#\n}",
+    );
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "[a\nb]");
+}
+
+#[test]
+fn cmd_sees_earlier_env() {
+    let p = project(
+        "task t {\n env A \"1\"\n env B (cmd)#\"echo \"$A$A\"\"#\n run #\"printf '%s' \"$B\"\"#\n}",
+    );
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "11");
+}
+
+#[test]
+fn cmd_runs_in_config_dir() {
+    let p =
+        project("task t {\n env A (cmd)#\"basename \"$PWD\"\"#\n run #\"printf '%s' \"$A\"\"#\n}");
+    let sub = p.path().join("a/b");
+    std::fs::create_dir_all(&sub).unwrap();
+    let name = p.path().file_name().unwrap().to_str().unwrap().to_string();
+    assert_eq!(stdout_of(&sub, &["t"], &[]), name);
+}
+
+#[test]
+fn failing_cmd_skips_runs_and_names_variable() {
+    let p = project("task t {\n env A (cmd)\"exit 4\"\n run \"touch after\"\n}");
+    rask(p.path())
+        .arg("t")
+        .assert()
+        .code(4)
+        .stderr(predicates::str::contains(
+            "rask: command for env `A` failed (exit 4)",
+        ));
+    assert!(!p.path().join("after").exists());
+}
+
+#[test]
+fn if_false_does_not_set() {
+    let p =
+        project("task t {\n flag ci\n env A \"1\" if=ci\n run #\"printf '%s' \"${A-unset}\"\"#\n}");
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "unset");
+    assert_eq!(stdout_of(p.path(), &["t", "--ci"], &[]), "1");
+}

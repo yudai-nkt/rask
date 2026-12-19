@@ -88,3 +88,33 @@ fn unknown_hook_exits_2() {
         .code(2)
         .stderr(predicate::str::contains("rask: unknown hook `nope`"));
 }
+
+#[test]
+fn parallel_hook_tasks_get_their_own_env() {
+    let p = git_project(
+        r##"
+task a {
+  env X "a"
+  env Y (cmd)"echo warn >&2; echo y"
+  run #"echo "a:$X:$Y""#
+}
+task b {
+  env X "b"
+  run #"echo "b:$X:${Y-none}""#
+}
+hook pre-push parallel=#true { task a; task b }
+"##,
+    );
+    let out = rask(p.path())
+        .args(["hook", "run", "pre-push"])
+        .env_remove("X")
+        .env_remove("Y")
+        .assert()
+        .success()
+        .get_output()
+        .stdout
+        .clone();
+    let out = String::from_utf8(out).unwrap();
+    assert!(out.contains("==> a\nwarn\na:a:y\n"), "{out}");
+    assert!(out.contains("==> b\nb:b:none\n"), "{out}");
+}

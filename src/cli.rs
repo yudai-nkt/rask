@@ -206,7 +206,7 @@ fn execute(task: &Task, provided: invocation::Provided, root: &Path, dry_run: bo
         }
         return 0;
     }
-    match exec::run_sequence(&cmds, root) {
+    match exec::run_task(&env, &cmds, root) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("rask: cannot run `sh`: {e}");

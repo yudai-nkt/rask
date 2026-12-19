@@ -1,7 +1,7 @@
 # Task environment variables — design
 
 Date: 2026-12-20
-Status: draft
+Status: approved
 
 ## Intent
 
