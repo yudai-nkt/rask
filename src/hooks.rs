@@ -140,7 +140,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
         .iter()
         .map(|entry| {
             let task = config.task(&entry.task).expect("validated at parse time");
-            let job = invocation::from_hook(task, entry)
+            let job = invocation::from_call(task, entry)
                 .and_then(|p| invocation::resolve(task, p))
                 .map(|values| {
                     (

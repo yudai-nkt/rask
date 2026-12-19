@@ -6,8 +6,7 @@ use crate::invocation::{Value, Values};
 /// One command string per `run`: the base as written, then each included `opt`/`pos` value
 /// shell-quoted, in written order.
 pub fn render(task: &Task, values: &Values) -> Vec<String> {
-    task.runs
-        .iter()
+    task.runs()
         .map(|run| {
             let mut line = run.base.clone();
             for piece in &run.pieces {

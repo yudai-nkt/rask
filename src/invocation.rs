@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 
 use clap::{Arg, ArgAction, Command};
 
-use crate::config::{DefaultValue, HookTask, HookValue, InputKind, Task, ValueSpec, ValueType};
+use crate::config::{CallValue, DefaultValue, InputKind, Task, TaskCall, ValueSpec, ValueType};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Value {
@@ -107,14 +107,14 @@ pub fn parse_args(task: &Task, args: &[String]) -> Result<Provided, UsageError> 
     Ok(provided)
 }
 
-/// A hook entry, read exactly as the equivalent command line would be.
-pub fn from_hook(task: &Task, entry: &HookTask) -> Result<Provided, UsageError> {
+/// A hook entry or task call, read exactly as the equivalent command line would be.
+pub fn from_call(task: &Task, entry: &TaskCall) -> Result<Provided, UsageError> {
     let mut args = Vec::new();
     for (key, value) in &entry.props {
         match value {
-            HookValue::Bool(true) => args.push(format!("--{key}")),
-            HookValue::Bool(false) => {}
-            HookValue::Text(text) => args.push(format!("--{key}={text}")),
+            CallValue::Bool(true) => args.push(format!("--{key}")),
+            CallValue::Bool(false) => {}
+            CallValue::Text(text) => args.push(format!("--{key}={text}")),
         }
     }
     if !entry.args.is_empty() {

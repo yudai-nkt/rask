@@ -188,6 +188,6 @@ fn unknown_task_node_lists_env() {
     assert!(
         err("task a { nope; run \"x\" }")
             .message
-            .contains("expected `flag`, `option`, `arg`, `env` or `run`")
+            .contains("expected `flag`, `option`, `arg`, `env`, `run` or `task`")
     );
 }
