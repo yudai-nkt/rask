@@ -112,9 +112,9 @@ hook pre-commit parallel=#true {
 - Readability first, especially of a few lines seen in a PR diff: everything that affects
   what runs must be visible locally, with no action-at-a-distance rules. Each line should
   say what it is on its own (fixed node names, not user-chosen names as node names).
-- Writing ease means "hard to get wrong" (one way to say each thing, regular structure,
-  invalid states unrepresentable, errors that suggest the fix), not brevity. Simple tasks
-  must stay one line.
+- Writing ease means "hard to get wrong" (regular structure, invalid states
+  unrepresentable, errors that suggest the fix), not brevity. Simple tasks must stay one
+  line.
 - Use KDL's own features (node nesting, properties, type annotations, `#null`,
   multi-line strings) rather than string templating.
 
