@@ -124,3 +124,18 @@ fn calls_task_named_like_builtin() {
         "h\n"
     );
 }
+
+#[test]
+fn dry_run_label_with_newline_stays_a_comment() {
+    let p = project(
+        "task t { arg p string; run \"echo\" { pos (var)p } }\ntask c { task t \"a\\necho INJECTED\" }",
+    );
+    let real = rask(p.path()).arg("c").output().unwrap();
+    assert!(real.status.success());
+    let dry = rask(p.path()).args(["--dry-run", "c"]).output().unwrap();
+    let sh = std::process::Command::new("sh")
+        .args(["-c", &String::from_utf8(dry.stdout).unwrap()])
+        .output()
+        .unwrap();
+    assert_eq!(sh.stdout, real.stdout);
+}
