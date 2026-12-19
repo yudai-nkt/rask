@@ -90,7 +90,7 @@ pub fn export_line(line: &EnvLine) -> String {
     let name = &line.name;
     match (&line.source, line.default) {
         (EnvSource::Text(text), false) => format!("export {name}={}", shell_words::quote(text)),
-        (EnvSource::Cmd(cmd), false) => format!("export {name}=\"$({cmd})\""),
+        (EnvSource::Cmd(cmd), false) => format!("export {name}=\"{}\"", subst(cmd)),
         // Inside `"${NAME:-...}"`, shells disagree on quotes and backslashes (bash keeps the
         // backslash of `\}`, and a `'` breaks it), so only plain values use that form.
         (EnvSource::Text(text), true) if !text.chars().all(plain) => format!(
@@ -98,11 +98,21 @@ pub fn export_line(line: &EnvLine) -> String {
             shell_words::quote(text)
         ),
         (EnvSource::Text(text), true) => format!("export {name}=\"${{{name}:-{text}}}\""),
-        (EnvSource::Cmd(cmd), true) => format!("export {name}=\"${{{name}:-$({cmd})}}\""),
+        (EnvSource::Cmd(cmd), true) => format!("export {name}=\"${{{name}:-{}}}\"", subst(cmd)),
     }
 }
 
 /// A character that means itself inside `"${NAME:-...}"` in every POSIX shell.
 fn plain(c: char) -> bool {
     c.is_ascii_alphanumeric() || " -_./:@%+,=~".contains(c)
+}
+
+/// `$(cmd)`; a command that may end in a `# comment` gets a newline before `)` so the comment
+/// cannot swallow it.
+fn subst(cmd: &str) -> String {
+    if cmd.contains('#') {
+        format!("$({cmd}\n)")
+    } else {
+        format!("$({cmd})")
+    }
 }

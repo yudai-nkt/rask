@@ -45,9 +45,11 @@ fn eval_env(env: &[EnvLine], cwd: &Path, mut errors: Errors) -> io::Result<Resul
             EnvSource::Cmd(cmd) => {
                 let mut command = shell(cmd, cwd, &vars);
                 command.stdout(Stdio::piped());
-                if matches!(errors, Errors::Buffer(_)) {
-                    command.stdin(Stdio::null()).stderr(Stdio::piped());
-                }
+                // `output()` would default stdin to null and capture stderr; set both explicitly.
+                match errors {
+                    Errors::Inherit => command.stdin(Stdio::inherit()).stderr(Stdio::inherit()),
+                    Errors::Buffer(_) => command.stdin(Stdio::null()).stderr(Stdio::piped()),
+                };
                 let output = command.output()?;
                 if let Errors::Buffer(buf) = &mut errors {
                     buf.extend(&output.stderr);
@@ -65,11 +67,9 @@ fn eval_env(env: &[EnvLine], cwd: &Path, mut errors: Errors) -> io::Result<Resul
                     return Ok(Err(code));
                 }
                 let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
+                // Like shell `$(...)`: trailing newlines go, a `\r` before them stays.
                 while text.ends_with('\n') {
                     text.pop();
-                    if text.ends_with('\r') {
-                        text.pop();
-                    }
                 }
                 text
             }

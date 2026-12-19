@@ -172,3 +172,51 @@ fn if_false_does_not_set() {
     assert_eq!(stdout_of(p.path(), &["t"], &[]), "unset");
     assert_eq!(stdout_of(p.path(), &["t", "--ci"], &[]), "1");
 }
+
+#[test]
+fn cmd_stderr_reaches_terminal() {
+    let p =
+        project("task t {\n env A (cmd)\"echo 'the real reason' >&2; exit 4\"\n run \"true\"\n}");
+    rask(p.path())
+        .arg("t")
+        .assert()
+        .code(4)
+        .stderr(predicates::str::contains("the real reason"));
+}
+
+#[test]
+fn cmd_inherits_stdin() {
+    let p = project(
+        "task t {\n env A (cmd)#\"read x && echo \"$x\"\"#\n run #\"printf '%s' \"$A\"\"#\n}",
+    );
+    rask(p.path())
+        .arg("t")
+        .write_stdin("from-stdin\n")
+        .assert()
+        .success()
+        .stdout("from-stdin");
+}
+
+#[test]
+fn cmd_keeps_carriage_return() {
+    let p =
+        project("task t {\n env A (cmd)#\"printf 'a\\r\\n'\"#\n run #\"printf '[%s]' \"$A\"\"#\n}");
+    assert_eq!(stdout_of(p.path(), &["t"], &[]), "[a\r]");
+}
+
+#[test]
+fn dry_run_cmd_with_comment_round_trips() {
+    for form in ["", "default="] {
+        let p = project(&format!(
+            "task t {{\n env A {form}(cmd)\"echo hi # comment\"\n run \"true\"\n}}"
+        ));
+        let out = rask(p.path()).args(["--dry-run", "t"]).output().unwrap();
+        let stdout = String::from_utf8(out.stdout).unwrap();
+        let export = stdout.strip_suffix("true\n").unwrap();
+        let sh = std::process::Command::new("sh")
+            .args(["-c", &format!("unset A\n{export}printf %s \"$A\"")])
+            .output()
+            .unwrap();
+        assert_eq!(String::from_utf8(sh.stdout).unwrap(), "hi", "{export}");
+    }
+}
