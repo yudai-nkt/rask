@@ -8,8 +8,8 @@ use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
 use super::{
-    Config, ConfigError, DefaultValue, Hook, HookTask, HookValue, Input, InputKind, Piece,
-    PieceKind, PieceValue, Run, Task, ValueSpec, ValueType,
+    Config, ConfigError, DefaultValue, EnvValue, EnvVar, Hook, HookTask, HookValue, Input,
+    InputKind, Piece, PieceKind, PieceValue, Run, Task, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -217,9 +217,11 @@ impl Cx {
             name,
             desc: self.desc(node)?,
             inputs: Vec::new(),
+            envs: Vec::new(),
             runs: Vec::new(),
         };
         let mut runs = Vec::new();
+        let mut envs = Vec::new();
         for child in children(node) {
             match child.name().value() {
                 "flag" | "option" | "arg" => {
@@ -235,6 +237,17 @@ impl Cx {
                     }
                     task.inputs.push(input);
                 }
+                "env" => {
+                    let env = self.env(child)?;
+                    if task.envs.iter().any(|e| e.name == env.name) {
+                        return Err(self.err(
+                            format!("`env {}` is declared more than once", env.name),
+                            child.span(),
+                        ));
+                    }
+                    task.envs.push(env);
+                    envs.push(child);
+                }
                 "run" => {
                     runs.push(child);
                     task.runs.push(self.run(child)?);
@@ -242,7 +255,7 @@ impl Cx {
                 other => {
                     return Err(self.err(
                         format!(
-                            "unknown node `{other}` in task; expected `flag`, `option`, `arg` or `run`"
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env` or `run`"
                         ),
                         child.span(),
                     ));
@@ -253,7 +266,12 @@ impl Cx {
             return Err(self.err(format!("task `{}` has no `run`", task.name), node.span()));
         }
         for run in runs {
-            self.check_references(&task, run)?;
+            for piece in children(run) {
+                self.check_references(&task, piece, false)?;
+            }
+        }
+        for env in envs {
+            self.check_references(&task, env, true)?;
         }
         Ok(task)
     }
@@ -478,6 +496,7 @@ impl Cx {
                 e.help = match other {
                     "option" | "flag" => Some("did you mean `opt`?".to_string()),
                     "arg" | "positional" => Some("did you mean `pos`?".to_string()),
+                    "env" => Some("put `env` in the task, before `run`".to_string()),
                     _ => None,
                 };
                 return Err(e);
@@ -524,36 +543,125 @@ impl Cx {
         Ok(Piece { kind, values, cond })
     }
 
-    /// `(var)` must name an option or arg, and `if=` must name a flag, of this task.
-    fn check_references(&self, task: &Task, run: &KdlNode) -> Result<()> {
-        for piece in children(run) {
-            for entry in piece.entries() {
-                if entry.name().is_some_and(|n| n.value() == "if") {
-                    let name = entry.value().as_string().unwrap_or_default();
-                    if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
-                        return Err(self.err(format!("`if={name}` must name a flag"), entry.span()));
+    /// In `node`'s entries, `(var)` must name an option or arg, and `if=` must name a flag, of
+    /// this task. In `env` (`single`), the option or arg must also not be variadic.
+    fn check_references(&self, task: &Task, node: &KdlNode, single: bool) -> Result<()> {
+        for entry in node.entries() {
+            if entry.name().is_some_and(|n| n.value() == "if") {
+                let name = entry.value().as_string().unwrap_or_default();
+                if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
+                    return Err(self.err(format!("`if={name}` must name a flag"), entry.span()));
+                }
+            } else if entry.ty().is_some_and(|t| t.value() == "var") {
+                let name = entry.value().as_string().unwrap_or_default();
+                match task.input(name) {
+                    None => {
+                        return Err(self.err(
+                            format!("`(var){name}` does not refer to a declared option or arg"),
+                            entry.span(),
+                        ));
                     }
-                } else if entry.ty().is_some_and(|t| t.value() == "var") {
-                    let name = entry.value().as_string().unwrap_or_default();
-                    match task.input(name) {
-                        None => {
-                            return Err(self.err(
-                                format!("`(var){name}` does not refer to a declared option or arg"),
-                                entry.span(),
-                            ));
-                        }
-                        Some(i) if i.kind == InputKind::Flag => {
-                            return Err(self.err(
-                                format!("flag `{name}` cannot be used as a value; use `if={name}`"),
-                                entry.span(),
-                            ));
-                        }
-                        Some(_) => {}
+                    Some(i) if i.kind == InputKind::Flag => {
+                        return Err(self.err(
+                            format!("flag `{name}` cannot be used as a value; use `if={name}`"),
+                            entry.span(),
+                        ));
                     }
+                    Some(i) if single && i.spec.as_ref().is_some_and(|s| s.variadic) => {
+                        return Err(self.err(
+                            format!("variadic `{name}` cannot be used in `env`"),
+                            entry.span(),
+                        ));
+                    }
+                    Some(_) => {}
                 }
             }
         }
         Ok(())
+    }
+
+    fn env(&self, node: &KdlNode) -> Result<EnvVar> {
+        let name = self.name_arg(node)?;
+        let valid = name
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+        if !valid {
+            return Err(self.err(
+                format!("`{name}` is not a valid environment variable name"),
+                node.span(),
+            ));
+        }
+        let mut values = node.entries().iter().filter(|e| e.name().is_none()).skip(1);
+        let positional = values.next();
+        if let Some(extra) = values.next() {
+            return Err(self.err("`env` takes one value", extra.span()));
+        }
+        let mut default = None;
+        let mut cond = None;
+        for entry in node.entries().iter().filter(|e| e.name().is_some()) {
+            match entry.name().map(|n| n.value()) {
+                Some("default") => default = Some(entry),
+                Some("if") => {
+                    let flag = entry
+                        .value()
+                        .as_string()
+                        .ok_or_else(|| self.err("`if` must name a flag", entry.span()))?;
+                    cond = Some(flag.to_string());
+                }
+                Some(other) => {
+                    return Err(self.err(format!("unknown property `{other}`"), entry.span()));
+                }
+                None => unreachable!("filtered to properties"),
+            }
+        }
+        let (entry, is_default) = match (positional, default) {
+            (Some(_), Some(d)) => {
+                return Err(self.err(
+                    format!("`env {name}` takes a value or `default=`, not both"),
+                    d.span(),
+                ));
+            }
+            (None, None) => {
+                return Err(self.err(
+                    format!("`env {name}` needs a value or `default=`"),
+                    node.span(),
+                ));
+            }
+            (Some(v), None) => (v, false),
+            (None, Some(d)) => (d, true),
+        };
+        let text = match entry.value() {
+            KdlValue::String(s) => s.clone(),
+            KdlValue::Integer(i) => i.to_string(),
+            _ => return Err(self.err("expected a string or int", entry.span())),
+        };
+        let value = match entry.ty().map(|t| t.value()) {
+            None => EnvValue::Literal(text),
+            Some(ty @ ("var" | "cmd")) => {
+                if entry.value().as_string().is_none() {
+                    return Err(self.err(format!("`({ty})` needs a string"), entry.span()));
+                }
+                if ty == "var" {
+                    EnvValue::Var(text)
+                } else {
+                    EnvValue::Cmd(text)
+                }
+            }
+            Some(other) => {
+                return Err(self.err(
+                    format!("unknown annotation `({other})`; expected `(var)` or `(cmd)`"),
+                    entry.span(),
+                ));
+            }
+        };
+        Ok(EnvVar {
+            name,
+            default: is_default,
+            value,
+            cond,
+        })
     }
 
     /// The node's first argument, which must be a string.

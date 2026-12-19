@@ -31,7 +31,29 @@ pub struct Task {
     pub name: String,
     pub desc: Option<String>,
     pub inputs: Vec<Input>,
+    /// `env` children, in written order.
+    pub envs: Vec<EnvVar>,
     pub runs: Vec<Run>,
+}
+
+/// `env <NAME> <value>` or `env <NAME> default=<value>`, optionally with `if=<flag>`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EnvVar {
+    pub name: String,
+    /// `default=`: set only when the variable is not already set (absent or empty).
+    pub default: bool,
+    pub value: EnvValue,
+    /// `if=<flag>`: the variable is set only when that flag is set.
+    pub cond: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EnvValue {
+    Literal(String),
+    /// `(var)<name>`: a reference to an option or arg.
+    Var(String),
+    /// `(cmd)"<command>"`: the command's standard output.
+    Cmd(String),
 }
 
 impl Task {
