@@ -139,3 +139,67 @@ mod env {
         }
     }
 }
+
+mod calls {
+    use rask::config::{Step, parse_str};
+    use rask::invocation::{Provided, resolve};
+    use rask::render::{
+        EnvLine,
+        EnvSource::Text,
+        Plan,
+        PlanStep::{Call, Cmd},
+        call_label, plan,
+    };
+
+    fn label(src: &str) -> String {
+        let c = parse_str(src, "rask.kdl").unwrap();
+        match &c.task("c").unwrap().steps[0] {
+            Step::Call(call) => call_label(call),
+            Step::Run(_) => panic!("expected a call"),
+        }
+    }
+
+    #[test]
+    fn call_label_reads_like_cli() {
+        assert_eq!(
+            label("task fmt { flag check; run \"x\" }\ntask c { task fmt check=#true }"),
+            "fmt --check"
+        );
+        assert_eq!(
+            label(
+                "task t { flag w; option n int; arg p string; run \"x\" }\ntask c { task t \"a b\" n=3 w=#false }"
+            ),
+            "t 'a b' --n 3"
+        );
+    }
+
+    #[test]
+    fn plan_nests_calls_in_order() {
+        let c = parse_str(
+            "task a { env X \"1\"; run \"x\" }\ntask c { run \"one\"; task a; run \"two\" }",
+            "rask.kdl",
+        )
+        .unwrap();
+        let t = c.task("c").unwrap();
+        let got = plan(&c, t, &resolve(t, Provided::new()).unwrap()).unwrap();
+        let want = Plan {
+            env: vec![],
+            steps: vec![
+                Cmd("one".into()),
+                Call {
+                    label: "a".into(),
+                    plan: Plan {
+                        env: vec![EnvLine {
+                            name: "X".into(),
+                            default: false,
+                            source: Text("1".into()),
+                        }],
+                        steps: vec![Cmd("x".into())],
+                    },
+                },
+                Cmd("two".into()),
+            ],
+        };
+        assert_eq!(got, want);
+    }
+}
