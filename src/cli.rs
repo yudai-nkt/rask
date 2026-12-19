@@ -195,8 +195,12 @@ fn execute(task: &Task, provided: invocation::Provided, root: &Path, dry_run: bo
             return 2;
         }
     };
+    let env = render::render_env(task, &values);
     let cmds = render::render(task, &values);
     if dry_run {
+        for line in &env {
+            println!("{}", render::export_line(line));
+        }
         for cmd in &cmds {
             println!("{cmd}");
         }
