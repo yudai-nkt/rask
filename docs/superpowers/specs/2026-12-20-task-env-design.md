@@ -19,8 +19,8 @@ literal" cannot: it keeps a value already in the environment, and otherwise comp
 value from a command's output. The feature must express exactly that.
 
 The design follows the syntax principles in `2026-12-18-rask-design.md`: everything that
-affects what runs is visible locally, one way to say each thing, fixed node names, and KDL
-features rather than string templating.
+affects what runs is visible locally, fixed node names, and KDL features rather than string
+templating.
 
 ## Goals
 
@@ -51,7 +51,7 @@ features rather than string templating.
 |---|---|---|
 | 1 | Child of `task`, one per variable, between inputs and `run` | **Chosen** |
 | 2 | Child of `run` | Rejected: `run` children mean "append to the command in written order"; `env` would break that, and shared values must be repeated per `run`. |
-| 3 | Both, `run` overriding `task` | Rejected: two ways to say the same thing. |
+| 3 | Both, `run` overriding `task` | Rejected: a reader of one `run` must also check the task's `env` lines and know which one wins. |
 
 Property forms were also rejected, both on the `task` node (`env.NAME=...`, clashes with
 rask's own properties) and on a single `env` node (`env A="x" B="y"`): neither can carry
