@@ -195,14 +195,18 @@ fn execute(task: &Task, provided: invocation::Provided, root: &Path, dry_run: bo
             return 2;
         }
     };
+    let env = render::render_env(task, &values);
     let cmds = render::render(task, &values);
     if dry_run {
+        for line in &env {
+            println!("{}", render::export_line(line));
+        }
         for cmd in &cmds {
             println!("{cmd}");
         }
         return 0;
     }
-    match exec::run_sequence(&cmds, root) {
+    match exec::run_task(&env, &cmds, root) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("rask: cannot run `sh`: {e}");

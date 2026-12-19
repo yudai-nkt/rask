@@ -57,3 +57,85 @@ fn leaves_base_untouched() {
         s(&["echo hi | tr a-z A-Z"])
     );
 }
+
+mod env {
+    use rask::{
+        config::parse_str,
+        invocation::{parse_args, resolve},
+        render::{
+            EnvLine,
+            EnvSource::{Cmd, Text},
+            export_line, render_env,
+        },
+    };
+
+    fn line(name: &str, default: bool, source: rask::render::EnvSource) -> EnvLine {
+        EnvLine {
+            name: name.into(),
+            default,
+            source,
+        }
+    }
+
+    fn lines(args: &[&str]) -> Vec<EnvLine> {
+        let c = parse_str(
+            r#"task t {
+  flag ci
+  option level string default=#null
+  env A "x"
+  env B (var)level
+  env C "1" if=ci
+  env D default=(cmd)"echo hi"
+  run "true"
+}"#,
+            "rask.kdl",
+        )
+        .unwrap();
+        let t = &c.tasks[0];
+        let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+        render_env(t, &resolve(t, parse_args(t, &args).unwrap()).unwrap())
+    }
+
+    #[test]
+    fn render_env_resolves_and_drops() {
+        assert_eq!(
+            lines(&[]),
+            vec![
+                line("A", false, Text("x".into())),
+                line("D", true, Cmd("echo hi".into())),
+            ]
+        );
+        assert_eq!(
+            lines(&["--ci", "--level", "debug"]),
+            vec![
+                line("A", false, Text("x".into())),
+                line("B", false, Text("debug".into())),
+                line("C", false, Text("1".into())),
+                line("D", true, Cmd("echo hi".into())),
+            ]
+        );
+    }
+
+    #[test]
+    fn export_line_forms() {
+        let cases = [
+            (line("A", false, Text("debug".into())), "export A=debug"),
+            (line("A", false, Text("a b".into())), "export A='a b'"),
+            (
+                line("A", false, Cmd("gh auth token".into())),
+                r#"export A="$(gh auth token)""#,
+            ),
+            (
+                line("A", true, Cmd("gh auth token".into())),
+                r#"export A="${A:-$(gh auth token)}""#,
+            ),
+            (
+                line("A", true, Text("info".into())),
+                r#"export A="${A:-info}""#,
+            ),
+        ];
+        for (l, want) in cases {
+            assert_eq!(export_line(&l), want);
+        }
+    }
+}
