@@ -34,6 +34,13 @@ task sg desc="test ast-grep rules and scan workflows" {
   run "ast-grep scan --no-ignore hidden .github/workflows"
 }
 
+task check desc="run all checks" {
+  task fmt check=#true
+  task lint
+  task test
+  task sg
+}
+
 hook pre-commit parallel=#true {
   task fmt check=#true
   task lint

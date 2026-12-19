@@ -7,11 +7,11 @@ use std::process::Command;
 use std::io::Write;
 
 use crate::config::Config;
-use crate::render::EnvLine;
+use crate::render::Plan;
 use crate::{exec, invocation, render};
 
-/// A hook entry's `env` lines and commands, or why they could not be built.
-type Job = Result<(Vec<EnvLine>, Vec<String>), String>;
+/// A hook entry's plan, or why it could not be built.
+type Job = Result<Plan, String>;
 
 const MARKER: &str = "# installed by rask";
 
@@ -142,12 +142,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
             let task = config.task(&entry.task).expect("validated at parse time");
             let job = invocation::from_call(task, entry)
                 .and_then(|p| invocation::resolve(task, p))
-                .map(|values| {
-                    (
-                        render::render_env(task, &values),
-                        render::render(task, &values),
-                    )
-                })
+                .and_then(|values| render::plan(config, task, &values))
                 .map_err(|e| e.to_string());
             (entry.task.as_str(), job)
         })
@@ -161,11 +156,9 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
                 let tx = tx.clone();
                 scope.spawn(move || {
                     let result = match job {
-                        Ok((env, cmds)) => {
-                            exec::run_task_captured(env, cmds, root).unwrap_or_else(|e| {
-                                (2, format!("rask: cannot run `sh`: {e}\n").into_bytes())
-                            })
-                        }
+                        Ok(plan) => exec::run_plan_captured(plan, root).unwrap_or_else(|e| {
+                            (2, format!("rask: cannot run `sh`: {e}\n").into_bytes())
+                        }),
                         Err(e) => (2, format!("rask: {task}: {e}\n").into_bytes()),
                     };
                     let _ = tx.send((*task, result));
@@ -188,7 +181,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
     } else {
         for (task, job) in &jobs {
             let code = match job {
-                Ok((env, cmds)) => exec::run_task(env, cmds, root).unwrap_or_else(|e| {
+                Ok(plan) => exec::run_plan(plan, root).unwrap_or_else(|e| {
                     eprintln!("rask: cannot run `sh`: {e}");
                     2
                 }),

@@ -35,3 +35,92 @@ task outer { task inner; run #"printf %s "${A-unset}""# }"##,
         .unwrap();
     assert_eq!(String::from_utf8(sh.stdout).unwrap(), "unset");
 }
+
+fn stdout_of(kdl: &str, args: &[&str]) -> String {
+    let p = project(kdl);
+    let out = rask(p.path()).args(args).output().unwrap();
+    assert!(out.status.success(), "{out:?}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
+#[test]
+fn runs_steps_in_written_order() {
+    assert_eq!(
+        stdout_of(
+            "task a { run \"echo a\" }\ntask c { run \"echo one\"; task a; run \"echo two\" }",
+            &["c"]
+        ),
+        "one\na\ntwo\n"
+    );
+}
+
+#[test]
+fn runs_task_twice_when_called_twice() {
+    assert_eq!(
+        stdout_of(
+            "task a { run \"echo a\" }\ntask c { task a; task a }",
+            &["c"]
+        ),
+        "a\na\n"
+    );
+}
+
+#[test]
+fn callee_failure_stops_caller() {
+    let p = project("task a { run \"exit 3\" }\ntask c { task a; run \"touch after\" }");
+    rask(p.path()).arg("c").assert().code(3);
+    assert!(!p.path().join("after").exists());
+}
+
+#[test]
+fn caller_env_reaches_callee() {
+    assert_eq!(
+        stdout_of(
+            r##"task a { run #"printf %s "$A""# }
+task c { env A "c"; task a }"##,
+            &["c"]
+        ),
+        "c"
+    );
+}
+
+#[test]
+fn callee_default_sees_caller_value() {
+    let p = project(
+        r##"task a { env A default=(cmd)"touch ran; echo a"; run #"printf %s "$A""# }
+task c { env A "c"; task a }"##,
+    );
+    let out = rask(p.path()).arg("c").env_remove("A").output().unwrap();
+    assert!(out.status.success());
+    assert_eq!(String::from_utf8(out.stdout).unwrap(), "c");
+    assert!(!p.path().join("ran").exists());
+}
+
+#[test]
+fn callee_env_does_not_leak() {
+    assert_eq!(
+        stdout_of(
+            r##"task a { env A "a"; run "true" }
+task c { task a; run #"printf %s "${A-unset}""# }"##,
+            &["c"]
+        ),
+        "unset"
+    );
+}
+
+#[test]
+fn callee_uses_its_own_defaults() {
+    let kdl = r#"task a { option m string default="d"; run "echo" { pos (var)m } }
+task c { task a }
+task c2 { task a m="x" }"#;
+    assert_eq!(stdout_of(kdl, &["c"]), "d\n");
+    assert_eq!(stdout_of(kdl, &["c2"]), "x\n");
+}
+
+#[test]
+fn calls_task_named_like_builtin() {
+    assert_eq!(
+        stdout_of("task hook { run \"echo h\" }\ntask c { task hook }", &["c"]),
+        "h\n"
+    );
+}

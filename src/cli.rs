@@ -209,16 +209,7 @@ fn execute(
         }
         return 0;
     }
-    let env = plan.env.clone();
-    let cmds: Vec<String> = plan
-        .steps
-        .iter()
-        .filter_map(|s| match s {
-            render::PlanStep::Cmd(cmd) => Some(cmd.clone()),
-            render::PlanStep::Call { .. } => None,
-        })
-        .collect();
-    match exec::run_task(&env, &cmds, root) {
+    match exec::run_plan(&plan, root) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("rask: cannot run `sh`: {e}");
