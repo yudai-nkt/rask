@@ -46,6 +46,12 @@ lets each of those be one node, so the file reads top to bottom as what will run
 - **No surprises from indentation or implicit types.** A misplaced space does not move
   a line into another block, and `no` is a string, not a boolean.
 
+These points share one root. TOML and YAML describe data as tables: every value sits under
+a key, and a key appears once in its table, so a sequence has to become a list of small
+tables. KDL describes a tree of nodes, where each node is a name with values, and nodes of
+the same name may follow one another in order. A task runner's configuration is a
+sequence of commands and their words, which is a tree of nodes rather than a table.
+
 ## The same tasks in TOML and YAML
 
 Here are two tasks in `rask.kdl`: a formatter with a check mode, and a `check` task that
