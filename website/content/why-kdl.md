@@ -1,0 +1,159 @@
+---
+title: Why KDL?
+description: What KDL is, why rask is configured in it, and the same tasks written in TOML and YAML for comparison.
+weight: 50
+---
+
+## KDL in a minute
+
+[KDL](https://kdl.dev) (pronounced "cuddle") is a document language made of **nodes**.
+A node is a name, followed by arguments and `key=value` properties, and optionally by
+child nodes in braces:
+
+```kdl
+// name   argument   property
+package   "rask"     edition=2024 {
+  author "someone"
+}
+```
+
+- Values are typed: strings (quotes are optional for plain words), numbers, `#true`,
+  `#false` and `#null`.
+- A value can carry a type annotation in parentheses, such as `(var)paths`.
+- Children are an ordered list, and a name may appear any number of times.
+- `//` starts a comment, and `/-` comments out a whole node with its children.
+- Indentation carries no meaning.
+
+rask uses KDL v2.
+
+## Why it fits rask
+
+A task runner's configuration is mostly commands and the words that go into them. KDL
+lets each of those be one node, so the file reads top to bottom as what will run:
+
+- **The first word says what a line is.** `flag`, `run`, `opt`, `call`: the kind of every
+  line is the node name, not a key among others or a `type:` field.
+- **Order is kept.** A task's steps, the words of a command and positional args all
+  depend on order. KDL children are ordered and may repeat, so several `run` and `call`
+  steps, or several `opt` words, are written one after another.
+- **Arguments and properties are different things.** The value of a node goes in
+  arguments (`opt "--diff"`); what modifies it goes in properties (`if=check`).
+- **References are values, not string syntax.** `(var)paths` is a value annotated as a
+  reference to an input. There is no `${...}` to escape, and rask can check every
+  reference when it loads the file.
+- **`#null` exists.** `default=#null` makes an input optional with no value at all;
+  TOML has no null.
+- **No surprises from indentation or implicit types.** A misplaced space does not move
+  a line into another block, and `no` is a string, not a boolean.
+
+## The same tasks in TOML and YAML
+
+Here are two tasks in `rask.kdl`: a formatter with a check mode, and a `check` task that
+calls it and then runs the tests.
+
+```kdl
+task fmt desc="format shell scripts" {
+  flag check desc="only check formatting; do not write"
+  arg paths string variadic=#true default="scripts" desc="files to format"
+
+  run "shfmt" {
+    opt "--diff" if=check
+    opt "--write" unless=check
+    pos (var)paths
+  }
+}
+
+task check desc="run every check" {
+  call fmt check=#true
+  run "cargo test"
+}
+```
+
+rask reads only KDL. The TOML and YAML below are the most direct translations we could
+write, to show what the same information looks like in each.
+
+In TOML, inputs and steps need arrays of tables to keep their order, and each step needs
+a key to say whether it is a `run` or a `call`:
+
+```toml
+[tasks.fmt]
+desc = "format shell scripts"
+
+[[tasks.fmt.inputs]]
+flag = "check"
+desc = "only check formatting; do not write"
+
+[[tasks.fmt.inputs]]
+arg = "paths"
+type = "string"
+variadic = true
+default = "scripts"
+desc = "files to format"
+
+[[tasks.fmt.steps]]
+run = "shfmt"
+words = [
+  { opt = "--diff", if = "check" },
+  { opt = "--write", unless = "check" },
+  { pos = { var = "paths" } },
+]
+
+[tasks.check]
+desc = "run every check"
+
+[[tasks.check.steps]]
+call = "fmt"
+with = { check = true }
+
+[[tasks.check.steps]]
+run = "cargo test"
+```
+
+In YAML, the structure is in the indentation, and the same lists become lists of maps:
+
+```yaml
+tasks:
+  fmt:
+    desc: format shell scripts
+    inputs:
+      - flag: check
+        desc: only check formatting; do not write
+      - arg: paths
+        type: string
+        variadic: true
+        default: scripts
+        desc: files to format
+    steps:
+      - run: shfmt
+        words:
+          - opt: --diff
+            if: check
+          - opt: --write
+            unless: check
+          - pos: { var: paths }
+  check:
+    desc: run every check
+    steps:
+      - call: fmt
+        with:
+          check: true
+      - run: cargo test
+```
+
+What the comparison shows:
+
+- **Length.** The KDL is 15 lines; the TOML takes 31 and the YAML 26 for the same
+  content.
+- **Where a step starts.** In KDL every step is one line that starts with `run` or
+  `call`. In TOML each step is a `[[tasks.<name>.steps]]` header whose kind is found in
+  the keys below it; in YAML it is a `-` whose kind is the first key.
+- **The command line.** `run "shfmt" { opt "--diff" if=check ... }` keeps a command and
+  its words together, in order. TOML and YAML need a separate `words` list of small maps.
+- **Keeping the shape in your head.** TOML repeats the full path
+  (`tasks.fmt.steps`) for every entry; YAML depends on getting each indentation level
+  right, and a quoting slip such as `default: no` turns a string into a boolean in
+  YAML 1.1 parsers.
+
+TOML and YAML are more widely known, and their editor support is broader. rask makes up
+for that with its error messages: a mistake in `rask.kdl` is reported with its location
+before anything runs (see [Configuration](config.md)).
