@@ -12,6 +12,10 @@ $ rask check-version v0.1.0
 $ rask dist aarch64-apple-darwin   # writes dist/rask-v0.1.0-aarch64-apple-darwin.tar.gz
 ```
 
+The documentation site (`website/`) is deployed to GitHub Pages from `main` by
+`.github/workflows/docs.yaml`, not by releases. Before the first deploy, set
+Settings → Pages → Source to "GitHub Actions" once.
+
 ## First release (v0.1.0, once)
 
 crates.io Trusted Publishing can only be configured for a crate that already exists, so the
@@ -35,11 +39,13 @@ exact commit the workflow has already built and released.
 
 ## Every later release
 
-1. Bump `version` in `Cargo.toml` and run `cargo check` to update `Cargo.lock`.
-2. Commit as `chore: release vX.Y.Z` and get it onto `main`.
-3. Run `rask check-version vX.Y.Z` on that commit.
-4. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-5. Check the GitHub Release assets and the new version on crates.io.
+1. Update the site (`website/content/`) for the release on `main`: the site documents the
+   latest release, so its changes land right before the tag.
+2. Bump `version` in `Cargo.toml` and run `cargo check` to update `Cargo.lock`.
+3. Commit as `chore: release vX.Y.Z` and get it onto `main`.
+4. Run `rask check-version vX.Y.Z` on that commit.
+5. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+6. Check the GitHub Release assets and the new version on crates.io.
 
 If `check` or a build fails, nothing has been released yet: fix it on `main`, delete the tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`), and tag again.
