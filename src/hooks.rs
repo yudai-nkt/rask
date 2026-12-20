@@ -135,7 +135,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
         return Ok(0);
     }
     // Hook entries were validated against existing tasks when the config was parsed.
-    let jobs: Vec<(&str, Job)> = hook
+    let jobs: Vec<(String, Job)> = hook
         .tasks
         .iter()
         .map(|entry| {
@@ -144,7 +144,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
                 .and_then(|p| invocation::resolve(task, p))
                 .and_then(|values| render::plan(config, task, &values))
                 .map_err(|e| e.to_string());
-            (entry.task.as_str(), job)
+            (task.cli_name(), job)
         })
         .collect();
 
@@ -161,7 +161,7 @@ pub fn run_hook(config: &Config, root: &Path, name: &str) -> Result<i32, HookErr
                         }),
                         Err(e) => (2, format!("rask: {task}: {e}\n").into_bytes()),
                     };
-                    let _ = tx.send((*task, result));
+                    let _ = tx.send((task.as_str(), result));
                 });
             }
             drop(tx);

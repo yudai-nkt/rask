@@ -3,20 +3,22 @@
 use serde_json::{Value, json};
 
 use crate::cli::BUILTINS;
-use crate::config::{Config, DefaultValue, Input, InputKind, Task, ValueType};
+use crate::config::{DefaultValue, Input, InputKind, Task, ValueType};
 
-pub fn listing(config: &Config) -> Value {
-    json!({ "tasks": config.tasks.iter().map(task).collect::<Vec<_>>() })
+/// `tasks` as JSON, each named and invoked the way it is typed (`fmt rust`).
+pub fn listing(tasks: &[&Task]) -> Value {
+    json!({ "tasks": tasks.iter().map(|t| task(t)).collect::<Vec<_>>() })
 }
 
 fn task(task: &Task) -> Value {
+    let first_word = task.group.as_deref().unwrap_or(&task.name);
     json!({
-        "name": task.name,
+        "name": task.cli_name(),
         "desc": task.desc,
-        "invocation": if BUILTINS.contains(&task.name.as_str()) {
-            format!("rask --task {}", task.name)
+        "invocation": if BUILTINS.contains(&first_word) {
+            format!("rask --task {}", task.cli_name())
         } else {
-            format!("rask {}", task.name)
+            format!("rask {}", task.cli_name())
         },
         "inputs": task.inputs.iter().map(input).collect::<Vec<_>>(),
     })

@@ -21,6 +21,25 @@ cargo fmt --check
 Run `rask` with no arguments to pick a task interactively; in a non-interactive
 context it prints the task list as JSON on stderr.
 
+Tasks can be grouped under a shared first word, and tasks can call other tasks:
+
+```kdl
+group fmt desc="formatters" {
+  task rust { run "cargo fmt" }
+  task sh { run "shfmt -w ." }
+}
+
+task check {
+  call fmt.rust
+  call fmt.sh
+}
+```
+
+```console
+$ rask fmt rust
+$ rask check
+```
+
 ## Install
 
 - `cargo install rask-cli` (the binary is named `rask`)
