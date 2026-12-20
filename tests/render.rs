@@ -203,3 +203,14 @@ mod calls {
         assert_eq!(got, want);
     }
 }
+
+#[test]
+fn call_label_uses_cli_words() {
+    let cfg = rask::config::parse_str(
+        "group fmt { task rust { flag check; run \"cargo fmt\" } }\ntask c { call fmt.rust check=#true }",
+        "rask.kdl",
+    )
+    .unwrap();
+    let call = cfg.task("c").unwrap().calls().next().unwrap();
+    assert_eq!(rask::render::call_label(call), "fmt rust --check");
+}
