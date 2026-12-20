@@ -846,8 +846,13 @@ impl Cx {
     /// Reads an `if=` or `unless=` entry into `cond`; a node takes at most one of them.
     fn cond(&self, entry: &KdlEntry, cond: &mut Option<Cond>) -> Result<()> {
         let key = entry.name().map_or("if", |n| n.value());
-        if cond.is_some() {
-            return Err(self.err("use either `if=` or `unless=`, not both", entry.span()));
+        if let Some(existing) = cond {
+            let message = if existing.negated == (key == "unless") {
+                format!("`{key}=` is given more than once")
+            } else {
+                "use either `if=` or `unless=`, not both".to_string()
+            };
+            return Err(self.err(message, entry.span()));
         }
         let flag = entry
             .value()
