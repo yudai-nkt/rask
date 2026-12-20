@@ -42,6 +42,12 @@ jobs:
         run: |
           cargo build --locked
           echo "$GITHUB_WORKSPACE/target/debug" >> "$GITHUB_PATH"
-      - run: rask fmt --check
-      - run: rask lint
+      # shfmt and shellcheck come from aqua.yaml.
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.2
+      - run: rask fmt rust --check
+      - run: rask fmt sh --check
+      - run: rask lint rust
+      - run: rask lint sh
       - run: rask test

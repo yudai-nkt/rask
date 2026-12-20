@@ -1,15 +1,34 @@
 // Tasks for developing rask itself, run with rask (`cargo run -q -- <task>` before installing).
 
-task fmt desc="format Rust code" {
-  flag check desc="only check formatting; do not write"
+group fmt desc="format code" {
+  task rust desc="format Rust code" {
+    flag check desc="only check formatting; do not write"
 
-  run "cargo fmt" {
-    opt "--check" if=check
+    run "cargo fmt" {
+      opt "--check" if=check
+    }
+  }
+
+  task sh desc="format shell scripts with shfmt" {
+    flag check desc="only check formatting; do not write"
+
+    // Explicit, so the result does not depend on an EditorConfig outside the repository.
+    run "shfmt --indent 2" {
+      opt "--diff" if=check
+      opt "--write" unless=check
+      pos "scripts"
+    }
   }
 }
 
-task lint desc="run clippy with warnings denied" {
-  run "cargo clippy --all-targets --locked -- -D warnings"
+group lint desc="run linters" {
+  task rust desc="run clippy with warnings denied" {
+    run "cargo clippy --all-targets --locked -- -D warnings"
+  }
+
+  task sh desc="run shellcheck on shell scripts" {
+    run "shellcheck scripts/*.sh"
+  }
 }
 
 task test desc="run tests" {
@@ -35,16 +54,20 @@ task sg desc="test ast-grep rules and scan workflows" {
 }
 
 task check desc="run all checks" {
-  call fmt check=#true
-  call lint
+  call fmt.rust check=#true
+  call fmt.sh check=#true
+  call lint.rust
+  call lint.sh
   call test
   call sg
 }
 
 hook pre-commit parallel=#true {
-  call fmt check=#true
-  call lint
-  changed "**/*.rs"
+  call fmt.rust check=#true
+  call fmt.sh check=#true
+  call lint.rust
+  call lint.sh
+  changed "**/*.{rs,sh}"
 }
 
 task dist desc="build a release archive for a target into dist/" {
