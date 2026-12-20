@@ -10,8 +10,8 @@ use miette::{NamedSource, SourceSpan};
 use crate::invocation;
 
 use super::{
-    CallValue, Config, ConfigError, DefaultValue, EnvValue, EnvVar, Group, Hook, Input, InputKind,
-    Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
+    CallValue, Cond, Config, ConfigError, DefaultValue, EnvValue, EnvVar, Group, Hook, Input,
+    InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -773,16 +773,12 @@ impl Cx {
         let mut cond = None;
         for entry in node.entries() {
             if let Some(key) = entry.name() {
-                if key.value() != "if" {
+                if !matches!(key.value(), "if" | "unless") {
                     return Err(
                         self.err(format!("unknown property `{}`", key.value()), entry.span())
                     );
                 }
-                let flag = entry
-                    .value()
-                    .as_string()
-                    .ok_or_else(|| self.err("`if` must name a flag", entry.span()))?;
-                cond = Some(flag.to_string());
+                self.cond(entry, &mut cond)?;
                 continue;
             }
             let text = match entry.value() {
@@ -810,14 +806,14 @@ impl Cx {
         Ok(Piece { kind, values, cond })
     }
 
-    /// In `node`'s entries, `(var)` must name an option or arg, and `if=` must name a flag, of
-    /// this task. In `env` (`single`), the option or arg must also not be variadic.
+    /// In `node`'s entries, `(var)` must name an option or arg, and `if=`/`unless=` must name a
+    /// flag, of this task. In `env` (`single`), the option or arg must also not be variadic.
     fn check_references(&self, task: &Task, node: &KdlNode, single: bool) -> Result<()> {
         for entry in node.entries() {
-            if entry.name().is_some_and(|n| n.value() == "if") {
+            if let Some(key @ ("if" | "unless")) = entry.name().map(|n| n.value()) {
                 let name = entry.value().as_string().unwrap_or_default();
                 if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
-                    return Err(self.err(format!("`if={name}` must name a flag"), entry.span()));
+                    return Err(self.err(format!("`{key}={name}` must name a flag"), entry.span()));
                 }
             } else if entry.ty().is_some_and(|t| t.value() == "var") {
                 let name = entry.value().as_string().unwrap_or_default();
@@ -830,7 +826,7 @@ impl Cx {
                     }
                     Some(i) if i.kind == InputKind::Flag => {
                         return Err(self.err(
-                            format!("flag `{name}` cannot be used as a value; use `if={name}`"),
+                            format!("flag `{name}` cannot be used as a value; use `if={name}` or `unless={name}`"),
                             entry.span(),
                         ));
                     }
@@ -844,6 +840,28 @@ impl Cx {
                 }
             }
         }
+        Ok(())
+    }
+
+    /// Reads an `if=` or `unless=` entry into `cond`; a node takes at most one of them.
+    fn cond(&self, entry: &KdlEntry, cond: &mut Option<Cond>) -> Result<()> {
+        let key = entry.name().map_or("if", |n| n.value());
+        if let Some(existing) = cond {
+            let message = if existing.negated == (key == "unless") {
+                format!("`{key}=` is given more than once")
+            } else {
+                "use either `if=` or `unless=`, not both".to_string()
+            };
+            return Err(self.err(message, entry.span()));
+        }
+        let flag = entry
+            .value()
+            .as_string()
+            .ok_or_else(|| self.err(format!("`{key}` must name a flag"), entry.span()))?;
+        *cond = Some(Cond {
+            flag: flag.to_string(),
+            negated: key == "unless",
+        });
         Ok(())
     }
 
@@ -870,13 +888,7 @@ impl Cx {
         for entry in node.entries().iter().filter(|e| e.name().is_some()) {
             match entry.name().map(|n| n.value()) {
                 Some("default") => default = Some(entry),
-                Some("if") => {
-                    let flag = entry
-                        .value()
-                        .as_string()
-                        .ok_or_else(|| self.err("`if` must name a flag", entry.span()))?;
-                    cond = Some(flag.to_string());
-                }
+                Some("if" | "unless") => self.cond(entry, &mut cond)?,
                 Some(other) => {
                     return Err(self.err(format!("unknown property `{other}`"), entry.span()));
                 }

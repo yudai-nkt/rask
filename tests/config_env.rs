@@ -141,7 +141,7 @@ fn rejects_flag_as_env_value() {
     assert!(
         err("task a { flag w; env A (var)w; run \"x\" }")
             .message
-            .contains("flag `w` cannot be used as a value; use `if=w`")
+            .contains("flag `w` cannot be used as a value; use `if=w` or `unless=w`")
     );
 }
 
@@ -190,4 +190,32 @@ fn unknown_task_node_lists_env() {
             .message
             .contains("expected `flag`, `option`, `arg`, `env`, `run` or `call`")
     );
+}
+
+#[test]
+fn parses_unless_on_env() {
+    let cfg = parse_str(
+        "task t { flag ci; env D \"1\" unless=ci; run \"x\" }",
+        "rask.kdl",
+    )
+    .unwrap();
+    assert_eq!(
+        cfg.task("t").unwrap().envs[0].cond,
+        Some(rask::config::Cond {
+            flag: "ci".into(),
+            negated: true
+        })
+    );
+}
+
+#[test]
+fn rejects_unless_naming_non_flag_on_env() {
+    let m = err("task t { option o string; env D \"1\" unless=o; run \"x\" }").message;
+    assert!(m.contains("`unless=o` must name a flag"), "{m}");
+}
+
+#[test]
+fn rejects_if_and_unless_together_on_env() {
+    let m = err("task t { flag f; env D \"1\" unless=f if=f; run \"x\" }").message;
+    assert!(m.contains("use either `if=` or `unless=`, not both"), "{m}");
 }

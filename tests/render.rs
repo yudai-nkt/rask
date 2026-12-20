@@ -214,3 +214,24 @@ fn call_label_uses_cli_words() {
     let call = cfg.task("c").unwrap().calls().next().unwrap();
     assert_eq!(rask::render::call_label(call), "fmt rust --check");
 }
+
+fn render_src(src: &str, args: &[&str]) -> Vec<String> {
+    let c = parse_str(src, "rask.kdl").unwrap();
+    let t = &c.tasks[0];
+    render(t, &resolve(t, parse_args(t, &s(args)).unwrap()).unwrap())
+}
+
+#[test]
+fn unless_includes_piece_only_when_flag_is_off() {
+    let src = "task sh { flag check; run \"shfmt\" { opt \"-d\" if=check; opt \"-w\" unless=check; pos \"scripts\" } }";
+    assert_eq!(render_src(src, &[]), ["shfmt -w scripts"]);
+    assert_eq!(render_src(src, &["--check"]), ["shfmt -d scripts"]);
+}
+
+#[test]
+fn unless_piece_with_null_var_is_dropped() {
+    let src = "task t { flag f; option o string default=#null; run \"x\" { pos (var)o unless=f } }";
+    assert_eq!(render_src(src, &[]), ["x"]);
+    assert_eq!(render_src(src, &["--o", "v"]), ["x v"]);
+    assert_eq!(render_src(src, &["--o", "v", "--f"]), ["x"]);
+}
