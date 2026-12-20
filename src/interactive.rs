@@ -3,7 +3,7 @@
 //! Everything goes through [`Prompter`], so the choose/fill logic is testable and the terminal
 //! library is confined to [`TerminalPrompter`].
 
-use crate::config::{Config, DefaultValue, Task};
+use crate::config::{DefaultValue, Task};
 use crate::invocation::{Provided, Value, missing_required};
 
 #[derive(Debug, thiserror::Error)]
@@ -28,14 +28,13 @@ pub trait Prompter {
     ) -> Result<String, PromptError>;
 }
 
-/// Index into `config.tasks` of the task the user picks.
-pub fn choose_task(config: &Config, p: &mut dyn Prompter) -> Result<usize, PromptError> {
-    let labels: Vec<String> = config
-        .tasks
+/// Index into `tasks` of the task the user picks.
+pub fn choose_task(tasks: &[&Task], p: &mut dyn Prompter) -> Result<usize, PromptError> {
+    let labels: Vec<String> = tasks
         .iter()
         .map(|t| match &t.desc {
-            Some(desc) => format!("{} — {desc}", t.name),
-            None => t.name.clone(),
+            Some(desc) => format!("{} — {desc}", t.cli_name()),
+            None => t.cli_name(),
         })
         .collect();
     p.select("Task", &labels)

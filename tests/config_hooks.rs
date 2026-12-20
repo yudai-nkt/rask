@@ -25,7 +25,7 @@ fn parses_spec_hook() {
 #[test]
 fn parallel_defaults_to_false() {
     assert!(
-        !parse_str("task a { run \"x\" }\nhook pre-push { task a }", "rask.kdl")
+        !parse_str("task a { run \"x\" }\nhook pre-push { call a }", "rask.kdl")
             .unwrap()
             .hooks[0]
             .parallel
@@ -34,7 +34,7 @@ fn parallel_defaults_to_false() {
 #[test]
 fn rejects_unknown_hook_task() {
     assert!(
-        err("hook pre-commit { task nope }")
+        err("hook pre-commit { call nope }")
             .message
             .contains("hook `pre-commit` refers to unknown task `nope`")
     );
@@ -42,7 +42,7 @@ fn rejects_unknown_hook_task() {
 #[test]
 fn rejects_unknown_hook_prop() {
     assert!(
-        err("task a { run \"x\" }\nhook pre-commit { task a zz=#true }")
+        err("task a { run \"x\" }\nhook pre-commit { call a zz=#true }")
             .message
             .contains("task `a` has no flag or option `zz`")
     );
@@ -50,7 +50,7 @@ fn rejects_unknown_hook_prop() {
 #[test]
 fn rejects_non_bool_flag_prop() {
     assert!(
-        err("task a { flag w; run \"x\" }\nhook pre-commit { task a w=\"yes\" }")
+        err("task a { flag w; run \"x\" }\nhook pre-commit { call a w=\"yes\" }")
             .message
             .contains("flag `w` takes #true or #false")
     );
@@ -58,7 +58,7 @@ fn rejects_non_bool_flag_prop() {
 #[test]
 fn rejects_changed_outside_pre_commit() {
     assert!(
-        err("task a { run \"x\" }\nhook pre-push { task a; changed \"*\" }")
+        err("task a { run \"x\" }\nhook pre-push { call a; changed \"*\" }")
             .message
             .contains("`changed` is only supported in `pre-commit`")
     );
@@ -82,7 +82,7 @@ fn discover_returns_none_without_config() {
 #[test]
 fn rejects_unknown_git_hook_name() {
     assert!(
-        err("task a { run \"x\" }\nhook pre_commit { task a }")
+        err("task a { run \"x\" }\nhook pre_commit { call a }")
             .message
             .contains("unknown git hook `pre_commit`")
     );

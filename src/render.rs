@@ -84,7 +84,7 @@ pub fn plan(config: &Config, task: &Task, values: &Values) -> Result<Plan, Usage
 /// A call as it would be typed after `rask`: name, args, then props in written order
 /// (`#true` → `--k`, `#false` omitted, a value → `--k <value>`), shell-quoted.
 pub fn call_label(call: &TaskCall) -> String {
-    let mut words = vec![call.task.clone()];
+    let mut words: Vec<String> = call.task.split('.').map(str::to_string).collect();
     words.extend(call.args.iter().cloned());
     for (key, value) in &call.props {
         match value {

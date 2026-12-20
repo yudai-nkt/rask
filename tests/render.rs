@@ -162,12 +162,12 @@ mod calls {
     #[test]
     fn call_label_reads_like_cli() {
         assert_eq!(
-            label("task fmt { flag check; run \"x\" }\ntask c { task fmt check=#true }"),
+            label("task fmt { flag check; run \"x\" }\ntask c { call fmt check=#true }"),
             "fmt --check"
         );
         assert_eq!(
             label(
-                "task t { flag w; option n int; arg p string; run \"x\" }\ntask c { task t \"a b\" n=3 w=#false }"
+                "task t { flag w; option n int; arg p string; run \"x\" }\ntask c { call t \"a b\" n=3 w=#false }"
             ),
             "t 'a b' --n 3"
         );
@@ -176,7 +176,7 @@ mod calls {
     #[test]
     fn plan_nests_calls_in_order() {
         let c = parse_str(
-            "task a { env X \"1\"; run \"x\" }\ntask c { run \"one\"; task a; run \"two\" }",
+            "task a { env X \"1\"; run \"x\" }\ntask c { run \"one\"; call a; run \"two\" }",
             "rask.kdl",
         )
         .unwrap();
@@ -202,4 +202,15 @@ mod calls {
         };
         assert_eq!(got, want);
     }
+}
+
+#[test]
+fn call_label_uses_cli_words() {
+    let cfg = rask::config::parse_str(
+        "group fmt { task rust { flag check; run \"cargo fmt\" } }\ntask c { call fmt.rust check=#true }",
+        "rask.kdl",
+    )
+    .unwrap();
+    let call = cfg.task("c").unwrap().calls().next().unwrap();
+    assert_eq!(rask::render::call_label(call), "fmt rust --check");
 }

@@ -10,8 +10,8 @@ use miette::{NamedSource, SourceSpan};
 use crate::invocation;
 
 use super::{
-    CallValue, Config, ConfigError, DefaultValue, EnvValue, EnvVar, Hook, Input, InputKind, Piece,
-    PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
+    CallValue, Config, ConfigError, DefaultValue, EnvValue, EnvVar, Group, Hook, Input, InputKind,
+    Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -50,21 +50,49 @@ impl Cx {
 
     fn document(&self, doc: &KdlDocument) -> Result<Config> {
         let mut tasks: Vec<Task> = Vec::new();
+        let mut groups: Vec<Group> = Vec::new();
         let mut hooks: Vec<Hook> = Vec::new();
         let mut hook_nodes = Vec::new();
         let mut task_nodes = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
-                    let task = self.task(node)?;
-                    task_nodes.push(node);
-                    if tasks.iter().any(|t| t.name == task.name) {
+                    let task = self.task(node, None)?;
+                    if tasks
+                        .iter()
+                        .any(|t| t.group.is_none() && t.name == task.name)
+                    {
                         return Err(self.err(
                             format!("task `{}` is defined more than once", task.name),
                             node.span(),
                         ));
                     }
+                    if groups.iter().any(|g| g.name == task.name) {
+                        return Err(self.err(
+                            format!("`{}` is defined more than once", task.name),
+                            node.span(),
+                        ));
+                    }
+                    task_nodes.push(node);
                     tasks.push(task);
+                }
+                "group" => {
+                    let (group, members) = self.group(node)?;
+                    if groups.iter().any(|g| g.name == group.name)
+                        || tasks
+                            .iter()
+                            .any(|t| t.group.is_none() && t.name == group.name)
+                    {
+                        return Err(self.err(
+                            format!("`{}` is defined more than once", group.name),
+                            node.span(),
+                        ));
+                    }
+                    groups.push(group);
+                    for (task, child) in members {
+                        tasks.push(task);
+                        task_nodes.push(child);
+                    }
                 }
                 "hook" => {
                     let hook = self.hook(node)?;
@@ -79,13 +107,18 @@ impl Cx {
                 }
                 other => {
                     return Err(self.err(
-                        format!("unknown node `{other}`; expected `task` or `hook`"),
+                        format!("unknown node `{other}`; expected `task`, `group` or `hook`"),
                         node.span(),
                     ));
                 }
             }
         }
-        let config = Config { tasks, hooks };
+        let mut config = Config {
+            tasks,
+            groups,
+            hooks,
+        };
+        self.resolve_calls(&mut config, &task_nodes, &hook_nodes)?;
         for (hook, node) in config.hooks.iter().zip(hook_nodes) {
             self.check_hook(&config, hook, node)?;
         }
@@ -94,6 +127,137 @@ impl Cx {
         }
         self.check_cycles(&config, &task_nodes)?;
         Ok(config)
+    }
+
+    /// `group <name> { task ... }`: its tasks, each with the node it was parsed from.
+    fn group<'a>(&self, node: &'a KdlNode) -> Result<(Group, Vec<(Task, &'a KdlNode)>)> {
+        let name = self.name_arg(node)?;
+        if name.contains('.') {
+            return Err(self.err("group names cannot contain `.`", node.span()));
+        }
+        let group = Group {
+            desc: self.desc(node)?,
+            name,
+        };
+        let mut members: Vec<(Task, &KdlNode)> = Vec::new();
+        for child in children(node) {
+            match child.name().value() {
+                "task" => {
+                    let task = self.task(child, Some(&group.name))?;
+                    if members.iter().any(|(t, _)| t.name == task.name) {
+                        return Err(self.err(
+                            format!("task `{}` is defined more than once", task.full_name()),
+                            child.span(),
+                        ));
+                    }
+                    members.push((task, child));
+                }
+                "group" => return Err(self.err("groups cannot be nested", child.span())),
+                other => {
+                    return Err(self.err(
+                        format!("unknown node `{other}` in group; expected `task`"),
+                        child.span(),
+                    ));
+                }
+            }
+        }
+        if members.is_empty() {
+            return Err(self.err(format!("group `{}` has no tasks", group.name), node.span()));
+        }
+        Ok((group, members))
+    }
+
+    /// Rewrites every call's name to the callee's full name, resolved from the caller's group.
+    fn resolve_calls(
+        &self,
+        config: &mut Config,
+        task_nodes: &[&KdlNode],
+        hook_nodes: &[&KdlNode],
+    ) -> Result<()> {
+        let lookup = config.clone();
+        for (hook, node) in config.hooks.iter_mut().zip(hook_nodes) {
+            let caller = format!("hook `{}` refers to", hook.name);
+            for (call, child) in hook.tasks.iter_mut().zip(call_nodes(node)) {
+                call.task = self.resolve(&lookup, None, &caller, call, child)?;
+            }
+        }
+        for (task, node) in config.tasks.iter_mut().zip(task_nodes) {
+            let caller = format!("task `{}` calls", task.full_name());
+            let group = task.group.clone();
+            let calls = task.steps.iter_mut().filter_map(|s| match s {
+                Step::Call(call) => Some(call),
+                Step::Run(_) => None,
+            });
+            for (call, child) in calls.zip(call_nodes(node)) {
+                call.task = self.resolve(&lookup, group.as_deref(), &caller, call, child)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// The full name a call refers to. `caller` starts the unknown-task message
+    /// ("task `c` calls", "hook `pre-commit` refers to").
+    fn resolve(
+        &self,
+        config: &Config,
+        group: Option<&str>,
+        caller: &str,
+        call: &TaskCall,
+        node: &KdlNode,
+    ) -> Result<String> {
+        let name = call.task.as_str();
+        let parts: Vec<&str> = name.split('.').collect();
+        if parts.len() > 2 || parts.iter().any(|p| p.is_empty()) {
+            return Err(self.err(
+                format!("`{name}` is not a task name; write `task` or `group.task`"),
+                node.span(),
+            ));
+        }
+        let unknown = |shown: &str, note: &str| {
+            self.err(
+                format!("{caller} unknown task `{shown}`{note}"),
+                node.span(),
+            )
+        };
+        match (group, parts.as_slice()) {
+            (Some(g), [prefix, task]) if *prefix == g => match config.task(name) {
+                Some(_) => Err(self.err(
+                    format!("inside group `{g}`, write `call {task}`"),
+                    node.span(),
+                )),
+                None => Err(unknown(name, "")),
+            },
+            (Some(g), [_, _]) => Err(self.err(
+                format!("a task in group `{g}` can only call tasks in `{g}`"),
+                node.span(),
+            )),
+            (Some(g), _) => {
+                let full = format!("{g}.{name}");
+                match config.task(&full) {
+                    Some(_) => Ok(full),
+                    None => Err(unknown(
+                        name,
+                        &format!(" (a task in group `{g}` can only call tasks in `{g}`)"),
+                    )),
+                }
+            }
+            (None, _) if config.task(name).is_some() => Ok(name.to_string()),
+            (None, [single]) if config.group(single).is_some() => {
+                let members = config.tasks_in(Some(single));
+                let example = call
+                    .args
+                    .first()
+                    .filter(|a| members.iter().any(|t| &t.name == *a))
+                    .unwrap_or(&members[0].name);
+                Err(self.err(
+                    format!(
+                        "`{single}` is a group; call one of its tasks, e.g. `call {single}.{example}`"
+                    ),
+                    node.span(),
+                ))
+            }
+            (None, _) => Err(unknown(name, "")),
+        }
     }
 
     fn hook(&self, node: &KdlNode) -> Result<Hook> {
@@ -120,7 +284,8 @@ impl Cx {
         let mut changed = None;
         for child in children(node) {
             match child.name().value() {
-                "task" => tasks.push(self.call(child)?),
+                "call" => tasks.push(self.call(child)?),
+                "task" => return Err(self.task_as_call(child, "hook")),
                 "changed" => {
                     if name != "pre-commit" {
                         return Err(
@@ -131,7 +296,7 @@ impl Cx {
                 }
                 other => {
                     return Err(self.err(
-                        format!("unknown node `{other}` in hook; expected `task` or `changed`"),
+                        format!("unknown node `{other}` in hook; expected `call` or `changed`"),
                         child.span(),
                     ));
                 }
@@ -145,13 +310,21 @@ impl Cx {
         })
     }
 
+    /// `task` where a call belongs: calls are written `call` since task groups.
+    fn task_as_call(&self, node: &KdlNode, parent: &str) -> ConfigError {
+        self.err(
+            format!("unknown node `task` in {parent}; to call a task, write `call`"),
+            node.span(),
+        )
+    }
+
     fn call(&self, node: &KdlNode) -> Result<TaskCall> {
         let mut entries = node.entries().iter();
         let task = entries
             .next()
             .filter(|e| e.name().is_none())
             .and_then(|e| e.value().as_string())
-            .ok_or_else(|| self.err("`task` needs a task name", node.span()))?
+            .ok_or_else(|| self.err("`call` needs a task name", node.span()))?
             .to_string();
         let mut args = Vec::new();
         let mut props = Vec::new();
@@ -195,14 +368,18 @@ impl Cx {
         for (call, child) in task.calls().zip(call_nodes(node)) {
             let Some(callee) = config.task(&call.task) else {
                 return Err(self.err(
-                    format!("task `{}` calls unknown task `{}`", task.name, call.task),
+                    format!(
+                        "task `{}` calls unknown task `{}`",
+                        task.full_name(),
+                        call.task
+                    ),
                     child.span(),
                 ));
             };
             self.check_props(callee, call, child)?;
             invocation::from_call(callee, call)
                 .and_then(|provided| invocation::resolve(callee, provided))
-                .map_err(|e| self.err(format!("`task {}`: {e}", call.task), child.span()))?;
+                .map_err(|e| self.err(format!("`call {}`: {e}", call.task), child.span()))?;
         }
         Ok(())
     }
@@ -228,7 +405,7 @@ impl Cx {
                 }
                 _ => {
                     return Err(self.err(
-                        format!("task `{}` has no flag or option `{key}`", task.name),
+                        format!("task `{}` has no flag or option `{key}`", task.full_name()),
                         span,
                     ));
                 }
@@ -245,7 +422,7 @@ impl Cx {
             OnStack,
             Done,
         }
-        let index = |name: &str| config.tasks.iter().position(|t| t.name == name);
+        let index = |name: &str| config.tasks.iter().position(|t| t.full_name() == name);
         let mut color = vec![Color::Unvisited; config.tasks.len()];
         for start in 0..config.tasks.len() {
             if color[start] != Color::Unvisited {
@@ -271,16 +448,16 @@ impl Cx {
                     }
                     Color::OnStack => {
                         let from = stack.iter().position(|&(t, _)| t == callee).unwrap();
-                        let path: Vec<&str> = stack[from..]
+                        let path: Vec<String> = stack[from..]
                             .iter()
-                            .map(|&(t, _)| config.tasks[t].name.as_str())
-                            .chain([config.tasks[callee].name.as_str()])
+                            .map(|&(t, _)| config.tasks[t].full_name())
+                            .chain([config.tasks[callee].full_name()])
                             .collect();
                         let child = call_nodes(nodes[task]).nth(i).unwrap();
                         return Err(self.err(
                             format!(
                                 "task `{}` calls itself: {}",
-                                config.tasks[callee].name,
+                                config.tasks[callee].full_name(),
                                 path.join(" → ")
                             ),
                             child.span(),
@@ -292,10 +469,14 @@ impl Cx {
         Ok(())
     }
 
-    fn task(&self, node: &KdlNode) -> Result<Task> {
+    fn task(&self, node: &KdlNode, group: Option<&str>) -> Result<Task> {
         let name = self.name_arg(node)?;
+        if name.contains('.') {
+            return Err(self.err("task names cannot contain `.`", node.span()));
+        }
         let mut task = Task {
             name,
+            group: group.map(str::to_string),
             desc: self.desc(node)?,
             inputs: Vec::new(),
             envs: Vec::new(),
@@ -333,11 +514,12 @@ impl Cx {
                     runs.push(child);
                     task.steps.push(Step::Run(self.run(child)?));
                 }
-                "task" => task.steps.push(Step::Call(self.call(child)?)),
+                "call" => task.steps.push(Step::Call(self.call(child)?)),
+                "task" => return Err(self.task_as_call(child, "task")),
                 other => {
                     return Err(self.err(
                         format!(
-                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `task`"
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
                         ),
                         child.span(),
                     ));
@@ -346,7 +528,7 @@ impl Cx {
         }
         if task.steps.is_empty() {
             return Err(self.err(
-                format!("task `{}` has no `run` or `task`", task.name),
+                format!("task `{}` has no `run` or `call`", task.full_name()),
                 node.span(),
             ));
         }
@@ -814,7 +996,7 @@ const GIT_HOOKS: &[&str] = &[
 
 /// The `task` children of a hook or task, matching its calls one to one.
 fn call_nodes(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
-    children(node).filter(|c| c.name().value() == "task")
+    children(node).filter(|c| c.name().value() == "call")
 }
 
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {

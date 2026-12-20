@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
-use crate::config::{self, Config, Task};
+use crate::config::{self, Config, Group, Task};
 use crate::invocation::{self, UsageError};
 use crate::{exec, hooks, interactive, listing, render};
 
@@ -110,22 +110,90 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
                 HookCommand::Run { name, .. } => hooks::run_hook(&config, &root, &name),
             });
         }
-        (None, None) => return no_task(&config, &root, cli.dry_run, interactive),
+        (None, None) => {
+            let all: Vec<&Task> = config.tasks.iter().collect();
+            return choose(&config, &root, &all, cli.dry_run, interactive);
+        }
     };
-    let (name, task_args) = words.split_first().expect("clap requires a task name");
-    run_task(&config, &root, name, task_args, cli.dry_run, interactive)
+    let (first, rest) = words.split_first().expect("clap requires a task name");
+    if let Some(group) = config.group(first) {
+        return run_in_group(&config, &root, group, rest, cli.dry_run, interactive);
+    }
+    let Some(task) = config.task(first).filter(|t| t.group.is_none()) else {
+        eprintln!("rask: unknown task `{first}`");
+        return 2;
+    };
+    run_task(&config, &root, task, rest, cli.dry_run, interactive)
 }
 
-/// `rask` alone: the JSON listing for non-interactive callers, otherwise the task picker.
-fn no_task(config: &Config, root: &Path, dry_run: bool, interactive: bool) -> i32 {
+/// `rask <group> ...`: a task of the group, the group's help, or (alone) a choice among its
+/// tasks, the same way `rask` alone offers every task.
+fn run_in_group(
+    config: &Config,
+    root: &Path,
+    group: &Group,
+    words: &[String],
+    dry_run: bool,
+    interactive: bool,
+) -> i32 {
+    let members = config.tasks_in(Some(&group.name));
+    let Some((name, args)) = words.split_first() else {
+        return choose(config, root, &members, dry_run, interactive);
+    };
+    if name == "-h" || name == "--help" {
+        print!("{}", group_help(group, &members));
+        return 0;
+    }
+    let option = name.split('=').next().unwrap_or(name);
+    if TASK_GLOBALS.contains(&option) {
+        eprintln!("rask: {}", global_hint(option, name, &group.name, words));
+        return 2;
+    }
+    match members.iter().find(|t| &t.name == name) {
+        Some(task) => run_task(config, root, task, args, dry_run, interactive),
+        None => {
+            let names: Vec<&str> = members.iter().map(|t| t.name.as_str()).collect();
+            eprintln!(
+                "rask: group `{}` has no task `{name}`; its tasks: {}",
+                group.name,
+                names.join(", ")
+            );
+            2
+        }
+    }
+}
+
+fn group_help(group: &Group, members: &[&Task]) -> String {
+    let mut text = String::new();
+    if let Some(desc) = &group.desc {
+        text.push_str(&format!("{desc}\n\n"));
+    }
+    text.push_str(&format!(
+        "Usage: rask {} <TASK> [ARGS]...\n\nTasks:\n",
+        group.name
+    ));
+    let width = members.iter().map(|t| t.name.len()).max().unwrap_or(0);
+    for task in members {
+        let line = match &task.desc {
+            Some(desc) => format!("  {:width$}  {desc}", task.name),
+            None => format!("  {}", task.name),
+        };
+        text.push_str(&line);
+        text.push('\n');
+    }
+    text
+}
+
+/// No task named: the JSON listing of `tasks` for non-interactive callers, otherwise a picker.
+fn choose(config: &Config, root: &Path, tasks: &[&Task], dry_run: bool, interactive: bool) -> i32 {
     if !interactive {
-        let json = serde_json::to_string_pretty(&listing::listing(config)).expect("JSON");
+        let json = serde_json::to_string_pretty(&listing::listing(tasks)).expect("JSON");
         eprintln!("{json}");
         return 2;
     }
     let mut prompter = interactive::TerminalPrompter;
-    let picked = match interactive::choose_task(config, &mut prompter) {
-        Ok(i) => &config.tasks[i],
+    let picked = match interactive::choose_task(tasks, &mut prompter) {
+        Ok(i) => tasks[i],
         Err(e) => return prompt_failed(e),
     };
     match interactive::fill_inputs(picked, Default::default(), false, &mut prompter) {
@@ -138,6 +206,10 @@ fn warn_if_shadowed(config: &Config, builtin: &str) {
     if config.task(builtin).is_some() {
         eprintln!(
             "rask: `{builtin}` is both a task and a built-in command; running the built-in (use `rask --task {builtin}` for the task)"
+        );
+    } else if config.group(builtin).is_some() {
+        eprintln!(
+            "rask: `{builtin}` is both a group and a built-in command; running the built-in (use `rask --task {builtin} <task>` for the group)"
         );
     }
 }
@@ -152,19 +224,15 @@ fn report(result: Result<i32, hooks::HookError>) -> i32 {
 fn run_task(
     config: &Config,
     root: &Path,
-    name: &str,
+    task: &Task,
     args: &[String],
     dry_run: bool,
     interactive: bool,
 ) -> i32 {
-    let Some(task) = config.task(name) else {
-        eprintln!("rask: unknown task `{name}`");
-        return 2;
-    };
     let mut provided = match invocation::parse_args(task, args) {
         Ok(provided) => provided,
         Err(UsageError::Cli(e)) => {
-            if let Some(hint) = misplaced_global(&e, name, args) {
+            if let Some(hint) = misplaced_global(&e, &task.cli_name(), args) {
                 eprintln!("rask: {hint}");
                 return 2;
             }
@@ -246,16 +314,22 @@ fn misplaced_global(error: &clap::Error, task: &str, args: &[String]) -> Option<
     if !TASK_GLOBALS.contains(&option) {
         return None;
     }
-    let rest: Vec<&str> = args
-        .iter()
-        .map(String::as_str)
-        .filter(|a| a != arg)
-        .collect();
-    let suggestion = std::iter::once(format!("rask {option} {task}"))
-        .chain(rest.iter().map(|a| a.to_string()))
+    Some(global_hint(option, arg, task, args))
+}
+
+/// The hint for global `option` (written as `arg`) found among `words` after `target` (a task's
+/// CLI name or a group name): the same command with the option moved before the target.
+fn global_hint(option: &str, arg: &str, target: &str, words: &[String]) -> String {
+    let first = target.split(' ').next().unwrap_or(target);
+    // `--task` forces a name that matches a built-in; it takes the rest, so it comes last.
+    let forced = if BUILTINS.contains(&first) {
+        "--task "
+    } else {
+        ""
+    };
+    let suggestion = std::iter::once(format!("rask {option} {forced}{target}"))
+        .chain(words.iter().filter(|w| *w != arg).cloned())
         .collect::<Vec<_>>()
         .join(" ");
-    Some(format!(
-        "`{option}` is a rask option and must come before the task name: {suggestion}"
-    ))
+    format!("`{option}` is a rask option and must come before the task name: {suggestion}")
 }

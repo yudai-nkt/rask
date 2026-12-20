@@ -2,7 +2,7 @@ mod common;
 use common::{git_project, rask};
 use predicates::prelude::*;
 
-const KDL: &str = "task hook { run \"echo task-ran\" }\nhook pre-commit { task hook }";
+const KDL: &str = "task hook { run \"echo task-ran\" }\nhook pre-commit { call hook }";
 
 #[test]
 fn builtin_wins_with_warning() {

@@ -41,7 +41,7 @@ pub enum UsageError {
 /// Nothing is marked required here: missing required inputs are reported by [`resolve`], so the
 /// interactive path can ask for them instead.
 pub fn task_command(task: &Task) -> Command {
-    let mut cmd = Command::new(task.name.clone()).bin_name(format!("rask {}", task.name));
+    let mut cmd = Command::new(task.name.clone()).bin_name(format!("rask {}", task.cli_name()));
     if let Some(desc) = &task.desc {
         cmd = cmd.about(desc.clone());
     }

@@ -12,11 +12,13 @@ enum A {
 struct Fake {
     answers: VecDeque<A>,
     asked: Vec<String>,
+    offered: Vec<Vec<String>>,
 }
 
 impl Prompter for Fake {
-    fn select(&mut self, m: &str, _: &[String]) -> Result<usize, PromptError> {
+    fn select(&mut self, m: &str, options: &[String]) -> Result<usize, PromptError> {
         self.asked.push(m.into());
+        self.offered.push(options.to_vec());
         match self.answers.pop_front() {
             Some(A::Sel(i)) => Ok(i),
             _ => panic!("unexpected select {m}"),
@@ -42,6 +44,7 @@ fn fake(a: Vec<A>) -> Fake {
     Fake {
         answers: a.into(),
         asked: vec![],
+        offered: vec![],
     }
 }
 
@@ -49,7 +52,22 @@ fn fake(a: Vec<A>) -> Fake {
 fn chooses_task_by_index() {
     let c = common::fixture();
     let mut p = fake(vec![A::Sel(1)]);
-    assert_eq!(choose_task(&c, &mut p).unwrap(), 1);
+    assert_eq!(
+        choose_task(&c.tasks.iter().collect::<Vec<_>>(), &mut p).unwrap(),
+        1
+    );
+}
+
+#[test]
+fn chooses_among_group_tasks_with_cli_names() {
+    let c = rask::config::parse_str(
+        "group fmt { task rust desc=\"format Rust\" { run \"x\" }\n task sh { run \"y\" } }",
+        "rask.kdl",
+    )
+    .unwrap();
+    let mut p = fake(vec![A::Sel(1)]);
+    assert_eq!(choose_task(&c.tasks_in(Some("fmt")), &mut p).unwrap(), 1);
+    assert_eq!(p.offered[0], ["fmt rust — format Rust", "fmt sh"]);
 }
 
 #[test]

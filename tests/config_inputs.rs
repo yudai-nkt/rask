@@ -132,7 +132,7 @@ fn rejects_unknown_top_level_node() {
     assert!(
         err("tsk a { run \"x\" }")
             .message
-            .contains("unknown node `tsk`; expected `task` or `hook`")
+            .contains("unknown node `tsk`; expected `task`, `group` or `hook`")
     );
 }
 #[test]

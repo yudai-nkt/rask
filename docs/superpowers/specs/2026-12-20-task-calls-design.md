@@ -2,6 +2,7 @@
 
 Date: 2026-12-20
 Status: approved
+Call syntax superseded: calls are written `call <name>` (see the task groups design).
 
 ## Intent
 

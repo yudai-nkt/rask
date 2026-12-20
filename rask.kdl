@@ -35,15 +35,15 @@ task sg desc="test ast-grep rules and scan workflows" {
 }
 
 task check desc="run all checks" {
-  task fmt check=#true
-  task lint
-  task test
-  task sg
+  call fmt check=#true
+  call lint
+  call test
+  call sg
 }
 
 hook pre-commit parallel=#true {
-  task fmt check=#true
-  task lint
+  call fmt check=#true
+  call lint
   changed "**/*.rs"
 }
 

@@ -97,8 +97,8 @@ task test desc="run tests" {
 }
 
 hook pre-commit parallel=#true {
-  task lint
-  task fmt "src/" write=#true config="oxfmt.json"
+  call lint
+  call fmt "src/" write=#true config="oxfmt.json"
   changed "**/*.{js,jsx,ts,tsx}"
 }
 ```
@@ -174,7 +174,7 @@ supported in v1. `upon` is the author's candidate if an engine is ever added; pa
 
 - `hook <git-hook-name> parallel=<bool> { ... }` — for git hooks only, not a general
   task-grouping mechanism.
-- Children `task <name> <arg values>... <flag-or-option>=<value>...` list tasks to run,
+- Children `call <name> <arg values>... <flag-or-option>=<value>...` list tasks to run,
   mirroring the CLI (`rask fmt src/ --write --config oxfmt.json`).
 - `changed "<glob>"` is a **condition**: if no staged file matches, the hook is skipped.
   Matching does not narrow what the tasks operate on. (Passing files to tasks is future work.)
@@ -241,7 +241,7 @@ built last.
   non-zero if any failed.
 - `changed` is evaluated against staged files (`git diff --cached --name-only`); in v1 it
   is only meaningful for `pre-commit`, and using it on other hooks is a config error.
-- Hooks always resolve their `task` entries as tasks (never built-ins).
+- Hooks always resolve their `call` entries as tasks (never built-ins).
 - In the agent JSON listing, a task whose name collides with a built-in shows its
   invocation with `--task`.
 - `rask hook install` refuses to overwrite an existing non-rask hook without `--force`.

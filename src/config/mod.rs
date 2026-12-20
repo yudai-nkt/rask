@@ -12,13 +12,34 @@ pub const FILE_NAME: &str = "rask.kdl";
 
 #[derive(Debug, Clone)]
 pub struct Config {
+    /// Every task, top-level and in groups, in written order.
     pub tasks: Vec<Task>,
+    pub groups: Vec<Group>,
     pub hooks: Vec<Hook>,
 }
 
 impl Config {
-    pub fn task(&self, name: &str) -> Option<&Task> {
-        self.tasks.iter().find(|t| t.name == name)
+    /// A task by its full name: `lint` (top level) or `fmt.rust` (in group `fmt`).
+    pub fn task(&self, full_name: &str) -> Option<&Task> {
+        let (group, name) = match full_name.split_once('.') {
+            Some((group, name)) => (Some(group), name),
+            None => (None, full_name),
+        };
+        self.tasks
+            .iter()
+            .find(|t| t.group.as_deref() == group && t.name == name)
+    }
+
+    pub fn group(&self, name: &str) -> Option<&Group> {
+        self.groups.iter().find(|g| g.name == name)
+    }
+
+    /// The tasks of a group in written order; `None` is the unnamed root group's own tasks.
+    pub fn tasks_in(&self, group: Option<&str>) -> Vec<&Task> {
+        self.tasks
+            .iter()
+            .filter(|t| t.group.as_deref() == group)
+            .collect()
     }
 
     pub fn hook(&self, name: &str) -> Option<&Hook> {
@@ -26,14 +47,24 @@ impl Config {
     }
 }
 
+/// `group <name> { task ... }`: tasks that share a first word on the command line.
+#[derive(Debug, Clone)]
+pub struct Group {
+    pub name: String,
+    pub desc: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub struct Task {
+    /// The task's own name, without its group.
     pub name: String,
+    /// The group it is defined in; `None` for a top-level task.
+    pub group: Option<String>,
     pub desc: Option<String>,
     pub inputs: Vec<Input>,
     /// `env` children, in written order.
     pub envs: Vec<EnvVar>,
-    /// `run` and `task` children, in written order.
+    /// `run` and `call` children, in written order.
     pub steps: Vec<Step>,
 }
 
@@ -41,7 +72,7 @@ pub struct Task {
 #[derive(Debug, Clone)]
 pub enum Step {
     Run(Run),
-    /// `task <name> ...`: run another task at this point.
+    /// `call <name> ...`: run another task at this point.
     Call(TaskCall),
 }
 
@@ -66,6 +97,22 @@ pub enum EnvValue {
 }
 
 impl Task {
+    /// `fmt.rust` or `lint`: how `rask.kdl` and config errors name the task.
+    pub fn full_name(&self) -> String {
+        match &self.group {
+            Some(group) => format!("{group}.{}", self.name),
+            None => self.name.clone(),
+        }
+    }
+
+    /// `fmt rust` or `lint`: how the task is typed on the command line.
+    pub fn cli_name(&self) -> String {
+        match &self.group {
+            Some(group) => format!("{group} {}", self.name),
+            None => self.name.clone(),
+        }
+    }
+
     pub fn input(&self, name: &str) -> Option<&Input> {
         self.inputs.iter().find(|i| i.name == name)
     }
@@ -159,9 +206,10 @@ pub struct Hook {
     pub changed: Option<String>,
 }
 
-/// `task <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
+/// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
 #[derive(Debug, Clone)]
 pub struct TaskCall {
+    /// The callee's full name (`fmt.rust`), resolved from where the call is written.
     pub task: String,
     pub args: Vec<String>,
     pub props: Vec<(String, CallValue)>,
