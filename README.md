@@ -2,53 +2,46 @@
 
 A task runner configured in [KDL](https://kdl.dev), for humans and coding agents.
 
-Documentation: <https://yudai-nkt.github.io/rask/>
+## Feature highlights
 
-```kdl
-task fmt desc="format Rust code" {
-  flag check desc="only check formatting; do not write"
+- **Readable task definitions.** Tasks are written in KDL, so a `rask.kdl` reads like a
+  list of the commands it runs.
+- **Flexible through flags, options and args.** A task declares its inputs, and they
+  switch and fill in the words of its commands.
+- **Interactive when you forget.** Run `rask` alone in a terminal to pick a task from a
+  list; it asks for any input the task needs.
+- **Tuned for coding agents.** Outside a terminal, rask never prompts: it prints the task
+  list as JSON and fails at once on a missing input.
 
-  run "cargo fmt" {
-    opt "--check" if=check
-  }
-}
+## Installation
+
+You can install rask from crates.io. The crate is named `rask-cli`, and the binary it
+installs is `rask`.
+
+```sh
+cargo install rask-cli
 ```
 
-```console
-$ rask fmt --check
-$ rask --dry-run fmt --check
-cargo fmt --check
-```
+Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple Silicon, Intel) are also
+available on [GitHub Releases](https://github.com/yudai-nkt/rask/releases).
 
-Run `rask` with no arguments to pick a task interactively; in a non-interactive
-context it prints the task list as JSON on stderr.
+## Documentation
 
-Tasks can be grouped under a shared first word, and tasks can call other tasks:
-
-```kdl
-group fmt desc="formatters" {
-  task rust { run "cargo fmt" }
-  task sh { run "shfmt -w ." }
-}
-
-task check {
-  call fmt.rust
-  call fmt.sh
-}
-```
-
-```console
-$ rask fmt rust
-$ rask check
-```
-
-## Install
-
-- `cargo install rask-cli` (the binary is named `rask`)
-- Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple Silicon, Intel) on
-  [GitHub Releases](https://github.com/yudai-nkt/rask/releases)
+Documentation is available at https://yudai-nkt.github.io/rask.
 
 ## License
 
 Licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or
 [MIT license](LICENSE-MIT) at your option.
+
+## FAQ
+
+> Why yet another task runner?
+
+I happened to find the KDL format and thought it models task definitions better than
+YAML or TOML do. I started rask as a PoC to exploit the capability of KDL, but I liked it
+enough that it became my daily driver.
+
+> Frequently asked? Nobody cares about your dime-a-dozen task runner.
+
+You took a look at least. Thanks!
