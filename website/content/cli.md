@@ -62,6 +62,8 @@ into a shell:
   `( ... )` when it sets variables of its own;
 - `(cmd)` values are shown as `$(...)`, not run.
 
+For a `check` task that calls `fmt.rust` with `check=#true` and then `test`:
+
 ```console
 $ rask --dry-run check
 # fmt rust --check
@@ -86,26 +88,28 @@ fails otherwise.
 
 ### The JSON task list
 
+Keys are printed in alphabetical order; their order carries no meaning.
+
 ```json
 {
   "tasks": [
     {
-      "name": "fmt rust",
       "desc": "format Rust code",
-      "invocation": "rask fmt rust",
       "inputs": [
         {
+          "choices": [],
+          "cli": "--check",
+          "default": false,
+          "desc": "only check formatting; do not write",
           "kind": "flag",
           "name": "check",
-          "cli": "--check",
-          "type": null,
           "required": false,
-          "default": false,
-          "variadic": false,
-          "choices": [],
-          "desc": "only check formatting; do not write"
+          "type": null,
+          "variadic": false
         }
-      ]
+      ],
+      "invocation": "rask fmt rust",
+      "name": "fmt rust"
     }
   ]
 }
@@ -118,8 +122,9 @@ fails otherwise.
   - `kind`: `flag`, `option` or `arg`;
   - `cli`: how the input is written (`--check`, `--config <config>`, `<paths>...`);
   - `type`: `string`, `int`, or `null` for a flag;
-  - `default`: `false` for a flag; for an option or arg, its default value, a list for
-    a variadic arg, or `null` when it has none;
+  - `default`: `false` for a flag; for an option or arg, its default value as a string
+    (also for an `int` input), a list of one string for a variadic arg, or `null` when
+    it has none;
   - `required`, `variadic`, `choices` and `desc` as declared.
 
 ## Git hooks

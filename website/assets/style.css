@@ -54,6 +54,11 @@ th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: l
 blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--accent); color: var(--muted); }
 .site-footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
 
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
 /* Syntax highlighting: Chroma's github and github-dark styles (`hugo gen chromastyles`),
    each limited to its color scheme so neither leaks into the other. */
 @media (prefers-color-scheme: light) {
@@ -214,3 +219,5 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
 /* GenericUnderline */ .chroma .gl { text-decoration:underline }
 /* TextWhitespace */ .chroma .w { color:#6e7681 }
 }
+/* Chroma's console lexer marks blank output lines as errors; they are not. */
+.chroma .err { background: none; color: inherit; }

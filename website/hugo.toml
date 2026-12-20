@@ -1,4 +1,5 @@
-baseURL = "http://localhost:1313/"
+# `hugo server` and `rask docs build --base-url` override this.
+baseURL = "https://yudai-nkt.github.io/rask/"
 title = "rask"
 locale = "en"
 disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]

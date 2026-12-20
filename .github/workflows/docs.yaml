@@ -1,7 +1,8 @@
 name: Docs
 
 # Builds the documentation site (website/) on pull requests, and builds and deploys it to
-# GitHub Pages on pushes to main. Only changes that can affect the build trigger it.
+# GitHub Pages on pushes to main. Only changes to what the site is made of trigger it; changes
+# to rask itself (src/, Cargo.*) are left to ci.yaml, and the next site change rebuilds with them.
 on:
   push:
     branches: [main]
@@ -55,22 +56,23 @@ jobs:
       - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
         with:
           aqua_version: v2.66.2
-      # Pull requests only check that the site builds, so they need no Pages settings.
+      # Pull requests and runs on other branches only check that the site builds.
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         id: pages
       - name: Build site
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url || 'https://example.org/rask' }}
         run: rask docs build --base-url "$BASE_URL/"
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
-        if: github.event_name != 'pull_request'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: website/public
 
   deploy:
     name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request'
+    # Only main may deploy (the github-pages environment's rule); elsewhere, build only.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [pinact, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10

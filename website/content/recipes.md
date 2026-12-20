@@ -4,7 +4,8 @@ description: Worked examples taken from rask's own rask.kdl — formatter and li
 weight: 40
 ---
 
-These examples come from the `rask.kdl` that rask itself is developed with.
+These examples come from the `rask.kdl` that rask itself is developed with, trimmed in
+places.
 
 ## Formatters with a check mode
 

@@ -20,9 +20,10 @@ hook pre-commit {
 }
 ```
 
-Any mistake in the file — an unknown node, a reference to an undeclared input, a call to
-a task that does not exist — is reported when rask loads it, before anything runs, with
-the location in the file.
+Mistakes in the file — an unknown node, a reference to an undeclared input, a call to a
+task that does not exist — are reported when rask loads it, before anything runs, with
+the location in the file. The exceptions are in hooks: the input values of a hook's calls
+and its `changed` glob are checked when the hook runs.
 
 ## task
 
@@ -42,7 +43,7 @@ task <name> [desc="..."] {
 
 ## Inputs: flag, option, arg
 
-Inputs are the task's command-line interface. Declare them before the steps.
+Inputs are the task's command-line interface. By convention they come first in the task.
 
 ```kdl
 task fmt desc="format files" {
@@ -142,7 +143,8 @@ env <NAME> default=<value> [if=<flag> | unless=<flag>]
 ```
 
 `env` sets an environment variable for the task's commands, including the tasks it
-calls. Declare it before the steps.
+calls. Wherever it is written in the task, it applies before the first step; by
+convention it comes after the inputs.
 
 ```kdl
 task pin desc="pin GitHub Actions" {
@@ -277,7 +279,10 @@ hook pre-commit parallel=#true {
 
 - The name is one of git's hooks (`pre-commit`, `pre-push`, `commit-msg`, ...).
 - `call` works as in a task. Calls in a hook are written from the top level, so a task
-  in a group is `call fmt.rust`.
+  in a group is `call fmt.rust`. When rask loads the file it checks that the task exists
+  and that the properties name its flags and options; the values themselves (a missing
+  required input, a value that is not an int or not one of the choices) are checked when
+  the hook runs.
 - The tasks run one after another, all of them even if one fails. With
   `parallel=#true` they run at the same time; each task's output is printed in one piece
   under a `==> <task>` header when it finishes.
