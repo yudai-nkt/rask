@@ -129,7 +129,7 @@ fn no_task(config: &Config, root: &Path, dry_run: bool, interactive: bool) -> i3
         Err(e) => return prompt_failed(e),
     };
     match interactive::fill_inputs(picked, Default::default(), false, &mut prompter) {
-        Ok(provided) => execute(picked, provided, root, dry_run),
+        Ok(provided) => execute(config, picked, provided, root, dry_run),
         Err(e) => prompt_failed(e),
     }
 }
@@ -183,30 +183,33 @@ fn run_task(
             Err(e) => return prompt_failed(e),
         };
     }
-    execute(task, provided, root, dry_run)
+    execute(config, task, provided, root, dry_run)
 }
 
 /// Resolves defaults, then prints (`--dry-run`) or runs the task's commands.
-fn execute(task: &Task, provided: invocation::Provided, root: &Path, dry_run: bool) -> i32 {
-    let values = match invocation::resolve(task, provided) {
-        Ok(values) => values,
+fn execute(
+    config: &Config,
+    task: &Task,
+    provided: invocation::Provided,
+    root: &Path,
+    dry_run: bool,
+) -> i32 {
+    let plan = match invocation::resolve(task, provided)
+        .and_then(|values| render::plan(config, task, &values))
+    {
+        Ok(plan) => plan,
         Err(e) => {
             eprintln!("rask: {e}");
             return 2;
         }
     };
-    let env = render::render_env(task, &values);
-    let cmds = render::render(task, &values);
     if dry_run {
-        for line in &env {
-            println!("{}", render::export_line(line));
-        }
-        for cmd in &cmds {
-            println!("{cmd}");
+        for line in render::dry_run(&plan) {
+            println!("{line}");
         }
         return 0;
     }
-    match exec::run_task(&env, &cmds, root) {
+    match exec::run_plan(&plan, root) {
         Ok(code) => code,
         Err(e) => {
             eprintln!("rask: cannot run `sh`: {e}");

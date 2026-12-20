@@ -7,9 +7,11 @@
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
+use crate::invocation;
+
 use super::{
-    Config, ConfigError, DefaultValue, EnvValue, EnvVar, Hook, HookTask, HookValue, Input,
-    InputKind, Piece, PieceKind, PieceValue, Run, Task, ValueSpec, ValueType,
+    CallValue, Config, ConfigError, DefaultValue, EnvValue, EnvVar, Hook, Input, InputKind, Piece,
+    PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, ConfigError>;
@@ -50,10 +52,12 @@ impl Cx {
         let mut tasks: Vec<Task> = Vec::new();
         let mut hooks: Vec<Hook> = Vec::new();
         let mut hook_nodes = Vec::new();
+        let mut task_nodes = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
                     let task = self.task(node)?;
+                    task_nodes.push(node);
                     if tasks.iter().any(|t| t.name == task.name) {
                         return Err(self.err(
                             format!("task `{}` is defined more than once", task.name),
@@ -85,6 +89,10 @@ impl Cx {
         for (hook, node) in config.hooks.iter().zip(hook_nodes) {
             self.check_hook(&config, hook, node)?;
         }
+        for (task, node) in config.tasks.iter().zip(&task_nodes) {
+            self.check_task_calls(&config, task, node)?;
+        }
+        self.check_cycles(&config, &task_nodes)?;
         Ok(config)
     }
 
@@ -112,7 +120,7 @@ impl Cx {
         let mut changed = None;
         for child in children(node) {
             match child.name().value() {
-                "task" => tasks.push(self.hook_task(child)?),
+                "task" => tasks.push(self.call(child)?),
                 "changed" => {
                     if name != "pre-commit" {
                         return Err(
@@ -137,7 +145,7 @@ impl Cx {
         })
     }
 
-    fn hook_task(&self, node: &KdlNode) -> Result<HookTask> {
+    fn call(&self, node: &KdlNode) -> Result<TaskCall> {
         let mut entries = node.entries().iter();
         let task = entries
             .next()
@@ -149,26 +157,25 @@ impl Cx {
         let mut props = Vec::new();
         for entry in entries {
             let value = match entry.value() {
-                KdlValue::Bool(b) => HookValue::Bool(*b),
-                KdlValue::String(s) => HookValue::Text(s.clone()),
-                KdlValue::Integer(i) => HookValue::Text(i.to_string()),
+                KdlValue::Bool(b) => CallValue::Bool(*b),
+                KdlValue::String(s) => CallValue::Text(s.clone()),
+                KdlValue::Integer(i) => CallValue::Text(i.to_string()),
                 _ => return Err(self.err("expected a string, int or boolean", entry.span())),
             };
             match (entry.name(), value) {
                 (Some(key), value) => props.push((key.value().to_string(), value)),
-                (None, HookValue::Text(text)) => args.push(text),
-                (None, HookValue::Bool(_)) => {
+                (None, CallValue::Text(text)) => args.push(text),
+                (None, CallValue::Bool(_)) => {
                     return Err(self.err("arg values must be strings or ints", entry.span()));
                 }
             }
         }
-        Ok(HookTask { task, args, props })
+        Ok(TaskCall { task, args, props })
     }
 
     /// Hook entries must name existing tasks, and their properties must match the task's inputs.
     fn check_hook(&self, config: &Config, hook: &Hook, node: &KdlNode) -> Result<()> {
-        let entries = children(node).filter(|c| c.name().value() == "task");
-        for (entry, child) in hook.tasks.iter().zip(entries) {
+        for (entry, child) in hook.tasks.iter().zip(call_nodes(node)) {
             let Some(task) = config.task(&entry.task) else {
                 return Err(self.err(
                     format!(
@@ -178,31 +185,105 @@ impl Cx {
                     child.span(),
                 ));
             };
-            for (key, value) in &entry.props {
-                let span = child
-                    .entries()
-                    .iter()
-                    .find(|e| e.name().is_some_and(|n| n.value() == key))
-                    .map_or(child.span(), |e| e.span());
-                match task.input(key).map(|i| i.kind) {
-                    Some(InputKind::Flag) => {
-                        if !matches!(value, HookValue::Bool(_)) {
-                            return Err(
-                                self.err(format!("flag `{key}` takes #true or #false"), span)
-                            );
-                        }
+            self.check_props(task, entry, child)?;
+        }
+        Ok(())
+    }
+
+    /// Calls inside `task` must name existing tasks and resolve to valid inputs.
+    fn check_task_calls(&self, config: &Config, task: &Task, node: &KdlNode) -> Result<()> {
+        for (call, child) in task.calls().zip(call_nodes(node)) {
+            let Some(callee) = config.task(&call.task) else {
+                return Err(self.err(
+                    format!("task `{}` calls unknown task `{}`", task.name, call.task),
+                    child.span(),
+                ));
+            };
+            self.check_props(callee, call, child)?;
+            invocation::from_call(callee, call)
+                .and_then(|provided| invocation::resolve(callee, provided))
+                .map_err(|e| self.err(format!("`task {}`: {e}", call.task), child.span()))?;
+        }
+        Ok(())
+    }
+
+    /// A call's properties must name the task's flags (with booleans) or options (with values).
+    fn check_props(&self, task: &Task, entry: &TaskCall, child: &KdlNode) -> Result<()> {
+        for (key, value) in &entry.props {
+            let span = child
+                .entries()
+                .iter()
+                .find(|e| e.name().is_some_and(|n| n.value() == key))
+                .map_or(child.span(), |e| e.span());
+            match task.input(key).map(|i| i.kind) {
+                Some(InputKind::Flag) => {
+                    if !matches!(value, CallValue::Bool(_)) {
+                        return Err(self.err(format!("flag `{key}` takes #true or #false"), span));
                     }
-                    Some(InputKind::Option) => {
-                        if matches!(value, HookValue::Bool(_)) {
-                            return Err(
-                                self.err(format!("option `{key}` takes a string or int"), span)
-                            );
-                        }
+                }
+                Some(InputKind::Option) => {
+                    if matches!(value, CallValue::Bool(_)) {
+                        return Err(self.err(format!("option `{key}` takes a string or int"), span));
                     }
-                    _ => {
+                }
+                _ => {
+                    return Err(self.err(
+                        format!("task `{}` has no flag or option `{key}`", task.name),
+                        span,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Calls must not form a cycle: three-color depth-first search over the call graph.
+    fn check_cycles(&self, config: &Config, nodes: &[&KdlNode]) -> Result<()> {
+        #[derive(Clone, Copy, PartialEq)]
+        enum Color {
+            Unvisited,
+            OnStack,
+            Done,
+        }
+        let index = |name: &str| config.tasks.iter().position(|t| t.name == name);
+        let mut color = vec![Color::Unvisited; config.tasks.len()];
+        for start in 0..config.tasks.len() {
+            if color[start] != Color::Unvisited {
+                continue;
+            }
+            // Each frame: a task and how many of its calls have been followed.
+            let mut stack = vec![(start, 0usize)];
+            color[start] = Color::OnStack;
+            while let Some(&(task, i)) = stack.last() {
+                let call = config.tasks[task].calls().nth(i);
+                stack.last_mut().expect("non-empty").1 += 1;
+                let Some(call) = call else {
+                    color[task] = Color::Done;
+                    stack.pop();
+                    continue;
+                };
+                let callee = index(&call.task).expect("calls checked before cycles");
+                match color[callee] {
+                    Color::Done => {}
+                    Color::Unvisited => {
+                        color[callee] = Color::OnStack;
+                        stack.push((callee, 0));
+                    }
+                    Color::OnStack => {
+                        let from = stack.iter().position(|&(t, _)| t == callee).unwrap();
+                        let path: Vec<&str> = stack[from..]
+                            .iter()
+                            .map(|&(t, _)| config.tasks[t].name.as_str())
+                            .chain([config.tasks[callee].name.as_str()])
+                            .collect();
+                        let child = call_nodes(nodes[task]).nth(i).unwrap();
                         return Err(self.err(
-                            format!("task `{}` has no flag or option `{key}`", task.name),
-                            span,
+                            format!(
+                                "task `{}` calls itself: {}",
+                                config.tasks[callee].name,
+                                path.join(" → ")
+                            ),
+                            child.span(),
                         ));
                     }
                 }
@@ -218,7 +299,7 @@ impl Cx {
             desc: self.desc(node)?,
             inputs: Vec::new(),
             envs: Vec::new(),
-            runs: Vec::new(),
+            steps: Vec::new(),
         };
         let mut runs = Vec::new();
         let mut envs = Vec::new();
@@ -250,20 +331,24 @@ impl Cx {
                 }
                 "run" => {
                     runs.push(child);
-                    task.runs.push(self.run(child)?);
+                    task.steps.push(Step::Run(self.run(child)?));
                 }
+                "task" => task.steps.push(Step::Call(self.call(child)?)),
                 other => {
                     return Err(self.err(
                         format!(
-                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env` or `run`"
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `task`"
                         ),
                         child.span(),
                     ));
                 }
             }
         }
-        if task.runs.is_empty() {
-            return Err(self.err(format!("task `{}` has no `run`", task.name), node.span()));
+        if task.steps.is_empty() {
+            return Err(self.err(
+                format!("task `{}` has no `run` or `task`", task.name),
+                node.span(),
+            ));
         }
         for run in runs {
             for piece in children(run) {
@@ -726,6 +811,11 @@ const GIT_HOOKS: &[&str] = &[
     "p4-pre-submit",
     "post-index-change",
 ];
+
+/// The `task` children of a hook or task, matching its calls one to one.
+fn call_nodes(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
+    children(node).filter(|c| c.name().value() == "task")
+}
 
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
     node.children().into_iter().flat_map(|d| d.nodes())

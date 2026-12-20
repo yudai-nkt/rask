@@ -1,6 +1,6 @@
 mod common;
 use rask::config::parse_str;
-use rask::invocation::{UsageError, Value::*, from_hook, missing_required, parse_args, resolve};
+use rask::invocation::{UsageError, Value::*, from_call, missing_required, parse_args, resolve};
 
 fn s(v: &[&str]) -> Vec<String> {
     v.iter().map(|x| x.to_string()).collect()
@@ -107,7 +107,7 @@ fn converts_hook_entry() {
     let c = common::fixture();
     let fmt = c.task("fmt").unwrap();
     let entry = &c.hook("pre-commit").unwrap().tasks[1];
-    let v = resolve(fmt, from_hook(fmt, entry).unwrap()).unwrap();
+    let v = resolve(fmt, from_call(fmt, entry).unwrap()).unwrap();
     assert_eq!(v["write"], Flag(true));
     assert_eq!(v["config"], Single("oxfmt.json".into()));
     assert_eq!(v["paths"], Many(s(&["src/"])));

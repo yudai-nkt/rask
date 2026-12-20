@@ -1,5 +1,5 @@
 mod common;
-use rask::config::{HookValue, discover, parse_str};
+use rask::config::{CallValue, discover, parse_str};
 
 fn err(src: &str) -> rask::config::ConfigError {
     parse_str(src, "rask.kdl").unwrap_err()
@@ -16,8 +16,8 @@ fn parses_spec_hook() {
     assert_eq!(
         h.tasks[1].props,
         vec![
-            ("write".into(), HookValue::Bool(true)),
-            ("config".into(), HookValue::Text("oxfmt.json".into()))
+            ("write".into(), CallValue::Bool(true)),
+            ("config".into(), CallValue::Text("oxfmt.json".into()))
         ]
     );
 }

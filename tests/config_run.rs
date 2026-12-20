@@ -12,7 +12,7 @@ fn err(src: &str) -> rask::config::ConfigError {
 #[test]
 fn parses_spec_run_pieces() {
     let cfg = common::fixture();
-    let run = &cfg.task("fmt").unwrap().runs[0];
+    let run = &cfg.task("fmt").unwrap().runs().next().unwrap();
     assert_eq!(run.base, "npx oxfmt");
     assert_eq!(run.pieces[0].kind, PieceKind::Opt);
     assert_eq!(run.pieces[0].values, vec![Literal("--overwrite".into())]);
@@ -28,7 +28,7 @@ fn parses_spec_run_pieces() {
 #[test]
 fn keeps_multiple_runs_in_order() {
     let cfg = parse_str("task a {\n run \"one\"\n run \"two\"\n}", "rask.kdl").unwrap();
-    let bases: Vec<_> = cfg.tasks[0].runs.iter().map(|r| r.base.as_str()).collect();
+    let bases: Vec<_> = cfg.tasks[0].runs().map(|r| r.base.as_str()).collect();
     assert_eq!(bases, vec!["one", "two"]);
 }
 

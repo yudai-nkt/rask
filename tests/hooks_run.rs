@@ -118,3 +118,15 @@ hook pre-push parallel=#true { task a; task b }
     assert!(out.contains("==> a\nwarn\na:a:y\n"), "{out}");
     assert!(out.contains("==> b\nb:b:none\n"), "{out}");
 }
+
+#[test]
+fn parallel_hook_captures_called_tasks_output() {
+    let p = git_project(
+        "task a { run \"echo a\" }\ntask b { task a; run \"echo b\" }\ntask x { run \"echo x\" }\nhook pre-push parallel=#true { task b; task x }",
+    );
+    rask(p.path())
+        .args(["hook", "run", "pre-push"])
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("==> b\na\nb\n"));
+}

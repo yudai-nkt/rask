@@ -33,7 +33,16 @@ pub struct Task {
     pub inputs: Vec<Input>,
     /// `env` children, in written order.
     pub envs: Vec<EnvVar>,
-    pub runs: Vec<Run>,
+    /// `run` and `task` children, in written order.
+    pub steps: Vec<Step>,
+}
+
+/// What a task does, one child at a time.
+#[derive(Debug, Clone)]
+pub enum Step {
+    Run(Run),
+    /// `task <name> ...`: run another task at this point.
+    Call(TaskCall),
 }
 
 /// `env <NAME> <value>` or `env <NAME> default=<value>`, optionally with `if=<flag>`.
@@ -59,6 +68,20 @@ pub enum EnvValue {
 impl Task {
     pub fn input(&self, name: &str) -> Option<&Input> {
         self.inputs.iter().find(|i| i.name == name)
+    }
+
+    pub fn runs(&self) -> impl Iterator<Item = &Run> {
+        self.steps.iter().filter_map(|s| match s {
+            Step::Run(run) => Some(run),
+            Step::Call(_) => None,
+        })
+    }
+
+    pub fn calls(&self) -> impl Iterator<Item = &TaskCall> {
+        self.steps.iter().filter_map(|s| match s {
+            Step::Call(call) => Some(call),
+            Step::Run(_) => None,
+        })
     }
 }
 
@@ -131,21 +154,21 @@ pub enum PieceValue {
 pub struct Hook {
     pub name: String,
     pub parallel: bool,
-    pub tasks: Vec<HookTask>,
+    pub tasks: Vec<TaskCall>,
     /// Glob; the hook is skipped when no staged file matches it.
     pub changed: Option<String>,
 }
 
-/// `task <name> <arg values>... <flag-or-option>=<value>...` inside a hook.
+/// `task <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
 #[derive(Debug, Clone)]
-pub struct HookTask {
+pub struct TaskCall {
     pub task: String,
     pub args: Vec<String>,
-    pub props: Vec<(String, HookValue)>,
+    pub props: Vec<(String, CallValue)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HookValue {
+pub enum CallValue {
     Bool(bool),
     /// Strings and ints (as decimal text).
     Text(String),
