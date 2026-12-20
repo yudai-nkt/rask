@@ -37,6 +37,7 @@ a:hover { text-decoration-thickness: 3px; }
 }
 .brand { display: block; line-height: 0; }
 .brand img { height: 2rem; width: auto; }
+.site-header nav { margin-left: auto; }
 .site-header nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
 .site-header nav a { text-decoration: none; color: var(--muted); }
 .site-header nav a:hover, .site-header nav a[aria-current="page"] {
