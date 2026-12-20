@@ -13,6 +13,27 @@ A task runner configured in [KDL](https://kdl.dev), for humans and coding agents
 - **Tuned for coding agents.** Outside a terminal, rask never prompts: it prints the task
   list as JSON and fails at once on a missing input.
 
+## Example
+
+Save this as `rask.kdl` at the root of a project:
+
+```kdl
+task fmt desc="format Rust code" {
+  flag check desc="only check formatting; do not write"
+
+  run "cargo fmt" {
+    opt "--check" if=check
+  }
+}
+```
+
+Then run the task, with or without the flag:
+
+```console
+$ rask fmt          # runs: cargo fmt
+$ rask fmt --check  # runs: cargo fmt --check
+```
+
 ## Installation
 
 You can install rask from crates.io. The crate is named `rask-cli`, and the binary it
