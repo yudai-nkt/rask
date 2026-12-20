@@ -21,6 +21,21 @@
       "algorithm": "sha256"
     },
     {
+      "id": "github_release/github.com/gohugoio/hugo/v0.172.4/hugo_0.172.4_darwin-universal.pkg",
+      "checksum": "D32965A69A149B006B2AE404092CF992E02F37E00E7AA1B01F889DDA4E90CD22",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/gohugoio/hugo/v0.172.4/hugo_0.172.4_linux-amd64.tar.gz",
+      "checksum": "E7A5C3373338EEA0DAD89F13A612EA2885CF60B25D72F33CE772F4A6F9A82A14",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/gohugoio/hugo/v0.172.4/hugo_0.172.4_linux-arm64.tar.gz",
+      "checksum": "71D0878BD8BC87D4E7EA287286CBA5D2D12BB54A81F58A630323FE425EB8C0A6",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/jqlang/jq/jq-1.8.2/jq-linux-amd64",
       "checksum": "B1C22172DD303F3BE49E935AA56AA48A8B7A46E0BC838B4997D3BB451495870F",
       "algorithm": "sha256"

@@ -2,6 +2,8 @@
 
 A task runner configured in [KDL](https://kdl.dev), for humans and coding agents.
 
+Documentation: <https://yudai-nkt.github.io/rask/>
+
 ```kdl
 task fmt desc="format Rust code" {
   flag check desc="only check formatting; do not write"

@@ -1,0 +1,152 @@
+---
+title: Recipes
+description: Worked examples taken from rask's own rask.kdl — formatter and linter groups, a check task, a pre-commit hook.
+weight: 40
+---
+
+These examples come from the `rask.kdl` that rask itself is developed with, trimmed in
+places.
+
+## Formatters with a check mode
+
+Most formatters write files by default and have a separate mode that only reports. A
+`check` flag covers both, and grouping the formatters gives `rask fmt rust` and
+`rask fmt sh`.
+
+```kdl
+group fmt desc="format code" {
+  task rust desc="format Rust code" {
+    flag check desc="only check formatting; do not write"
+
+    run "cargo fmt" {
+      opt "--check" if=check
+    }
+  }
+
+  task sh desc="format shell scripts with shfmt" {
+    flag check desc="only check formatting; do not write"
+
+    run "shfmt --indent 2" {
+      opt "--diff" if=check
+      opt "--write" unless=check
+      pos "scripts"
+    }
+  }
+}
+```
+
+shfmt prints a diff with `--diff` and writes with `--write`; given both, it writes. So
+the check mode must also drop `--write`, which is what `unless=check` does:
+
+```console
+$ rask --dry-run fmt sh
+shfmt --indent 2 --write scripts
+$ rask --dry-run fmt sh --check
+shfmt --indent 2 --diff scripts
+```
+
+## Linters
+
+Tasks without inputs are one line of `run`. Shell globs work, because the command is run
+by `sh`.
+
+```kdl
+group lint desc="run linters" {
+  task rust desc="run clippy with warnings denied" {
+    run "cargo clippy --all-targets --locked -- -D warnings"
+  }
+
+  task sh desc="run shellcheck on shell scripts" {
+    run "shellcheck scripts/*.sh"
+  }
+}
+```
+
+## An optional filter
+
+`default=#null` makes the arg optional, and the `pos` that uses it disappears when it is
+left out:
+
+```kdl
+task test desc="run tests" {
+  arg filter string default=#null desc="only run tests whose name contains this"
+
+  run "cargo test --locked" {
+    pos (var)filter
+  }
+}
+```
+
+`rask test` runs `cargo test --locked`; `rask test parse` runs
+`cargo test --locked parse`.
+
+## One task for every check
+
+`call` runs other tasks as steps, with their inputs given as properties. From a
+top-level task, a task in a group is named `group.task`.
+
+```kdl
+task check desc="run all checks" {
+  call fmt.rust check=#true
+  call fmt.sh check=#true
+  call lint.rust
+  call lint.sh
+  call test
+}
+```
+
+`rask check` stops at the first check that fails. `rask --dry-run check` lists every
+command it would run.
+
+## A pre-commit hook
+
+The same checks, run in parallel before each commit, and only when Rust or shell files
+are staged:
+
+```kdl
+hook pre-commit parallel=#true {
+  call fmt.rust check=#true
+  call fmt.sh check=#true
+  call lint.rust
+  call lint.sh
+  changed "**/*.{rs,sh}"
+}
+```
+
+```console
+$ rask hook install
+```
+
+## A token from another tool
+
+`env ... default=(cmd)"..."` fills a variable from a command only when it is not already
+set, so CI can provide the token while a local run asks `gh`:
+
+```kdl
+task pin desc="pin GitHub Actions by full commit SHA" {
+  flag check desc="only check pins and version comments; do not edit"
+  env GITHUB_TOKEN default=(cmd)"gh auth token"
+
+  run "pinact run" {
+    opt "--check" "--verify-comment" if=check
+  }
+}
+```
+
+## Tasks that take a value
+
+A required arg is prompted for in a terminal, and is an error elsewhere:
+
+```kdl
+task dist desc="build a release archive for a target into dist/" {
+  arg target string desc="Rust target triple"
+
+  run "scripts/dist.sh" {
+    pos (var)target
+  }
+}
+```
+
+```console
+$ rask dist aarch64-apple-darwin
+```

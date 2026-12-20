@@ -85,3 +85,17 @@ task check-version desc="check a release tag against Cargo.toml" {
     pos (var)tag
   }
 }
+
+group docs desc="documentation site" {
+  task serve desc="preview the site locally" {
+    run "hugo server --source website"
+  }
+
+  task build desc="build the site into website/public" {
+    option base-url string default=#null desc="override the site's base URL"
+
+    run "hugo build --source website --minify --cleanDestinationDir" {
+      opt "--baseURL" (var)base-url
+    }
+  }
+}

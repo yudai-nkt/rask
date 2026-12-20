@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="{{ site.Language.Locale }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+  <meta name="description" content="{{ .Description | default site.Params.description }}">
+  {{- with .OutputFormats.Get "markdown" }}
+  <link rel="alternate" type="text/markdown" href="{{ .Permalink }}">
+  {{- end }}
+  <link rel="icon" href="{{ "logo/rask-icon.svg" | absURL }}" type="image/svg+xml">
+  {{- with resources.Get "style.css" | minify | fingerprint }}
+  <link rel="stylesheet" href="{{ .Permalink }}" integrity="{{ .Data.Integrity }}">
+  {{- end }}
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="{{ site.Home.Permalink }}">
+      <picture>
+        <source srcset="{{ "logo/rask-wordmark-dark.svg" | absURL }}" media="(prefers-color-scheme: dark)">
+        <img src="{{ "logo/rask-wordmark-light.svg" | absURL }}" alt="rask" width="105" height="41">
+      </picture>
+    </a>
+    <nav>
+      <ul>
+        {{- $current := . }}
+        {{- range site.RegularPages.ByWeight }}
+        <li><a href="{{ .Permalink }}"{{ if eq . $current }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+        {{- end }}
+      </ul>
+    </nav>
+  </header>
+  <main>
+    {{ block "main" . }}{{ end }}
+  </main>
+  <footer class="site-footer">
+    <a href="https://github.com/yudai-nkt/rask">GitHub</a>
+  </footer>
+</body>
+</html>

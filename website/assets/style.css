@@ -1,0 +1,94 @@
+/* rask documentation site. No external theme. */
+:root {
+  --accent: #96f570;
+  --ink: #2a2f2b;
+  --fg: #1f2421;
+  --muted: #5b625d;
+  --bg: #ffffff;
+  --code-bg: #f6f8f6;
+  --border: #dfe4e0;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6ebe7;
+    --muted: #a3aba5;
+    --bg: #1c201d;
+    --code-bg: #262b27;
+    --border: #3a413c;
+  }
+}
+* { box-sizing: border-box; }
+html { font-size: 100%; scrollbar-gutter: stable; }
+body {
+  margin: 0 auto;
+  padding: 0 1.25rem;
+  max-width: 48rem;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  line-height: 1.65;
+  color: var(--fg);
+  background: var(--bg);
+}
+a { color: inherit; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+a:hover { text-decoration-thickness: 3px; }
+.site-header {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.5rem;
+  padding: 1.25rem 0; border-bottom: 1px solid var(--border);
+}
+.brand { display: block; line-height: 0; }
+.brand img { height: 2rem; width: auto; }
+.site-header nav { margin-left: auto; }
+.site-header nav ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.site-header nav a { text-decoration: none; color: var(--muted); }
+.site-header nav a:hover, .site-header nav a[aria-current="page"] {
+  color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent);
+}
+main { padding: 1.5rem 0 3rem; }
+h1, h2, h3 { line-height: 1.25; }
+h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
+pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 6px; border: 1px solid var(--border); line-height: 1.5; }
+pre, .chroma { background: var(--code-bg) !important; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
+blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--accent); color: var(--muted); }
+.site-footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }
+
+.visually-hidden {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+
+/* Syntax highlighting: the site's own Chroma palette, drawn from the logo's two colors. Node
+   names take the brand green (#96f570 on dark; the same OKLCH hue, 137.6°, darkened on light)
+   and strings the ink, as the wordmark's green "r" and ink "ask"; constants take the brand
+   hue's complement (317.6°) as the one counterpoint. Every color meets 4.5:1 on --code-bg. */
+:root {
+  --hl-node: #287900;
+  --hl-string: var(--fg);
+  --hl-value: #8e4fa1;
+  --hl-comment: #646b66;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hl-node: #96f570;
+    --hl-value: #eab4fb;
+    --hl-comment: #8a938c;
+  }
+}
+.chroma { color: var(--fg); -webkit-text-size-adjust: none; }
+.chroma .line { display: flex; }
+/* Node names (KDL), keywords, tags and the shell prompt. */
+.chroma :is(.nl, .k, .kd, .kn, .kr, .nt, .nf, .gp) { color: var(--hl-node); font-weight: 600; }
+/* Strings. */
+.chroma :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .dl) { color: var(--hl-string); }
+/* Constants and numbers. */
+.chroma :is(.kc, .m, .mb, .mf, .mh, .mi, .il, .mo) { color: var(--hl-value); }
+/* Properties, punctuation, operators and command output recede. */
+.chroma :is(.na, .o, .ow, .p, .go) { color: var(--muted); }
+.chroma :is(.c, .c1, .cm, .ch, .cs, .cp, .cpf) { color: var(--hl-comment); font-style: italic; }
+.chroma .gd { color: #b42318; }
+.chroma .gi { color: var(--hl-node); }
+/* Chroma's console lexer marks blank output lines as errors; they are not. */
+.chroma .err { background: none; color: inherit; }

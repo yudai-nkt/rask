@@ -1,0 +1,53 @@
+# `hugo server` and `rask docs build --base-url` override this.
+baseURL = "https://yudai-nkt.github.io/rask/"
+title = "rask"
+locale = "en"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
+
+[params]
+  description = "A task runner configured in KDL, for humans and coding agents."
+
+[markup.highlight]
+  noClasses = false
+
+# Content links point at source files (e.g. `[the reference](config.md)`): the embedded
+# hook turns them into page URLs in HTML, and they stay valid in the Markdown copies,
+# which all sit at the site root.
+[markup.goldmark.renderHooks.link]
+  useEmbedded = "always"
+
+# The logos live in the repository's assets/logo, outside the site.
+# Declaring a mount replaces the default one for that target, so `static` is listed too.
+[[module.mounts]]
+  source = "static"
+  target = "static"
+[[module.mounts]]
+  source = "../assets/logo"
+  target = "static/logo"
+
+# Outputs for coding agents: /llms.txt, /llms-full.txt, and a Markdown copy of each page
+# at its URL plus `.md` (e.g. /config.md for /config/).
+[mediaTypes."text/markdown"]
+  suffixes = ["md"]
+
+[outputFormats.markdown]
+  mediaType = "text/markdown"
+  isPlainText = true
+  ugly = true
+  rel = "alternate"
+
+[outputFormats.llms]
+  mediaType = "text/plain"
+  baseName = "llms"
+  isPlainText = true
+  notAlternative = true
+
+[outputFormats.llmsfull]
+  mediaType = "text/plain"
+  baseName = "llms-full"
+  isPlainText = true
+  notAlternative = true
+
+[outputs]
+  home = ["html", "markdown", "llms", "llmsfull"]
+  page = ["html", "markdown"]

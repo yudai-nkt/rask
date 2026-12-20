@@ -1,0 +1,10 @@
+{{- (.OutputFormats.Get "markdown").Permalink | printf "<!-- %s -->" }}
+# {{ site.Title }}
+
+{{ .RawContent | strings.TrimSpace }}
+{{ range site.RegularPages.ByWeight }}
+<!-- {{ (.OutputFormats.Get "markdown").Permalink }} -->
+# {{ .Title }}
+
+{{ .RawContent | strings.TrimSpace }}
+{{ end -}}
