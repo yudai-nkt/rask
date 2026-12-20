@@ -806,8 +806,8 @@ impl Cx {
         Ok(Piece { kind, values, cond })
     }
 
-    /// In `node`'s entries, `(var)` must name an option or arg, and `if=` must name a flag, of
-    /// this task. In `env` (`single`), the option or arg must also not be variadic.
+    /// In `node`'s entries, `(var)` must name an option or arg, and `if=`/`unless=` must name a
+    /// flag, of this task. In `env` (`single`), the option or arg must also not be variadic.
     fn check_references(&self, task: &Task, node: &KdlNode, single: bool) -> Result<()> {
         for entry in node.entries() {
             if let Some(key @ ("if" | "unless")) = entry.name().map(|n| n.value()) {
@@ -826,7 +826,7 @@ impl Cx {
                     }
                     Some(i) if i.kind == InputKind::Flag => {
                         return Err(self.err(
-                            format!("flag `{name}` cannot be used as a value; use `if={name}`"),
+                            format!("flag `{name}` cannot be used as a value; use `if={name}` or `unless={name}`"),
                             entry.span(),
                         ));
                     }

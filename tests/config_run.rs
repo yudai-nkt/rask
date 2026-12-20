@@ -45,7 +45,7 @@ fn rejects_var_on_flag() {
     assert!(
         err("task a { flag w; run \"x\" { opt (var)w } }")
             .message
-            .contains("flag `w` cannot be used as a value; use `if=w`")
+            .contains("flag `w` cannot be used as a value; use `if=w` or `unless=w`")
     );
 }
 #[test]

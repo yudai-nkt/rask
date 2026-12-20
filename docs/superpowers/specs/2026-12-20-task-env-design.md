@@ -118,7 +118,7 @@ pinact run --check --verify-comment
 
 - Literal and `(var)` values are printed (quoted); `(cmd)` is printed as `$(...)` and not run.
 - `default=` is printed as `"${NAME:-...}"`.
-- Lines dropped by `if=` or `#null` are not printed.
+- Lines dropped by `if=`/`unless=` or `#null` are not printed.
 
 ## Config errors (builder's calls, correctable)
 

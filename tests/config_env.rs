@@ -141,7 +141,7 @@ fn rejects_flag_as_env_value() {
     assert!(
         err("task a { flag w; env A (var)w; run \"x\" }")
             .message
-            .contains("flag `w` cannot be used as a value; use `if=w`")
+            .contains("flag `w` cannot be used as a value; use `if=w` or `unless=w`")
     );
 }
 
