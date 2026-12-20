@@ -19,7 +19,7 @@
   }
 }
 * { box-sizing: border-box; }
-html { font-size: 100%; }
+html { font-size: 100%; scrollbar-gutter: stable; }
 body {
   margin: 0 auto;
   padding: 0 1.25rem;
