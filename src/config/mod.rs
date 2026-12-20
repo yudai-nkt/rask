@@ -76,15 +76,33 @@ pub enum Step {
     Call(TaskCall),
 }
 
-/// `env <NAME> <value>` or `env <NAME> default=<value>`, optionally with `if=<flag>`.
+/// `if=<flag>` or `unless=<flag>` on `opt`, `pos` or `env`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Cond {
+    pub flag: String,
+    /// `unless=`: applies when the flag is off.
+    pub negated: bool,
+}
+
+impl From<&str> for Cond {
+    /// An `if=` condition.
+    fn from(flag: &str) -> Self {
+        Cond {
+            flag: flag.to_string(),
+            negated: false,
+        }
+    }
+}
+
+/// `env <NAME> <value>` or `env <NAME> default=<value>`, optionally with `if=` or `unless=`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EnvVar {
     pub name: String,
     /// `default=`: set only when the variable is not already set (absent or empty).
     pub default: bool,
     pub value: EnvValue,
-    /// `if=<flag>`: the variable is set only when that flag is set.
-    pub cond: Option<String>,
+    /// `if=`/`unless=`: the variable is set only when the condition holds.
+    pub cond: Option<Cond>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -180,8 +198,8 @@ pub struct Run {
 pub struct Piece {
     pub kind: PieceKind,
     pub values: Vec<PieceValue>,
-    /// `if=<flag>`: the piece is included only when that flag is set.
-    pub cond: Option<String>,
+    /// `if=`/`unless=`: the piece is included only when the condition holds.
+    pub cond: Option<Cond>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -220,3 +220,18 @@ fn dry_run_cmd_with_comment_round_trips() {
         assert_eq!(String::from_utf8(sh.stdout).unwrap(), "hi", "{export}");
     }
 }
+
+#[test]
+fn dry_run_env_unless() {
+    let p = project("task t { flag ci; env CI \"0\" unless=ci; run \"true\" }");
+    rask(p.path())
+        .args(["--dry-run", "t"])
+        .assert()
+        .success()
+        .stdout("export CI=0\ntrue\n");
+    rask(p.path())
+        .args(["--dry-run", "t", "--ci"])
+        .assert()
+        .success()
+        .stdout("true\n");
+}

@@ -16,7 +16,7 @@ fn parses_spec_run_pieces() {
     assert_eq!(run.base, "npx oxfmt");
     assert_eq!(run.pieces[0].kind, PieceKind::Opt);
     assert_eq!(run.pieces[0].values, vec![Literal("--overwrite".into())]);
-    assert_eq!(run.pieces[0].cond.as_deref(), Some("write"));
+    assert_eq!(run.pieces[0].cond, Some("write".into()));
     assert_eq!(
         run.pieces[1].values,
         vec![Literal("--config".into()), Var("config".into())]
@@ -86,4 +86,33 @@ fn rejects_unknown_annotation() {
             .message
             .contains("unknown annotation `(val)`; expected `(var)`")
     );
+}
+
+#[test]
+fn parses_unless_on_piece() {
+    let cfg = parse_str(
+        "task a { flag f; run \"x\" { opt \"-w\" unless=f } }",
+        "rask.kdl",
+    )
+    .unwrap();
+    let run = cfg.task("a").unwrap().runs().next().unwrap();
+    assert_eq!(
+        run.pieces[0].cond,
+        Some(rask::config::Cond {
+            flag: "f".into(),
+            negated: true
+        })
+    );
+}
+
+#[test]
+fn rejects_unless_naming_non_flag_on_piece() {
+    let m = err("task a { option o string; run \"x\" { opt \"-w\" unless=o } }").message;
+    assert!(m.contains("`unless=o` must name a flag"), "{m}");
+}
+
+#[test]
+fn rejects_if_and_unless_together_on_piece() {
+    let m = err("task a { flag f; run \"x\" { opt \"-w\" if=f unless=f } }").message;
+    assert!(m.contains("use either `if=` or `unless=`, not both"), "{m}");
 }

@@ -1,6 +1,6 @@
 //! Building the shell command line for each `run` of a task.
 
-use crate::config::{CallValue, Config, EnvValue, PieceValue, Run, Step, Task, TaskCall};
+use crate::config::{CallValue, Cond, Config, EnvValue, PieceValue, Run, Step, Task, TaskCall};
 use crate::invocation::{self, UsageError, Value, Values};
 
 /// One command string per `run`: the base as written, then each included `opt`/`pos` value
@@ -9,12 +9,15 @@ pub fn render(task: &Task, values: &Values) -> Vec<String> {
     task.runs().map(|run| render_run(run, values)).collect()
 }
 
+/// Whether an `if=`/`unless=` condition (or none) holds with these input values.
+fn applies(cond: Option<&Cond>, values: &Values) -> bool {
+    cond.is_none_or(|c| (values.get(&c.flag) == Some(&Value::Flag(true))) != c.negated)
+}
+
 fn render_run(run: &Run, values: &Values) -> String {
     let mut line = run.base.clone();
     for piece in &run.pieces {
-        if let Some(flag) = &piece.cond
-            && values.get(flag) != Some(&Value::Flag(true))
-        {
+        if !applies(piece.cond.as_ref(), values) {
             continue;
         }
         let mut words = Vec::new();
@@ -141,15 +144,11 @@ pub enum EnvSource {
 }
 
 /// The task's `env` lines that apply with these input values, in written order: a line whose
-/// `if=` flag is not set, or whose `(var)` input is `#null`, is dropped.
+/// `if=`/`unless=` condition does not hold, or whose `(var)` input is `#null`, is dropped.
 pub fn render_env(task: &Task, values: &Values) -> Vec<EnvLine> {
     task.envs
         .iter()
-        .filter(|env| {
-            env.cond
-                .as_ref()
-                .is_none_or(|flag| values.get(flag) == Some(&Value::Flag(true)))
-        })
+        .filter(|env| applies(env.cond.as_ref(), values))
         .filter_map(|env| {
             let source = match &env.value {
                 EnvValue::Literal(text) => EnvSource::Text(text.clone()),

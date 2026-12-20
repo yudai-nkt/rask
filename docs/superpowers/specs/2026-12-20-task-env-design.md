@@ -87,7 +87,8 @@ env GITHUB_TOKEN default=(cmd)"gh auth token"  // only when not already set
   - `(var)<name>`: an option or arg, with the same rules as in `opt`/`pos`
     (undeclared name, flag, are config errors; `#null` drops the whole `env` line);
   - `(cmd)"<command>"`: the command's standard output.
-- `if=<flag>` includes the line only when that flag is set (must name a flag).
+- `if=<flag>` includes the line only when that flag is set (must name a flag);
+  `unless=<flag>` only when it is not (see the `unless=` design).
 - `env` lines sit in a task's children; the reading order convention is inputs, then `env`,
   then `run`.
 

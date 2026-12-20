@@ -148,16 +148,17 @@ Flags, options and args share one name space per task (a name may be declared on
 
 - `run "<base command>"`, optionally with children that append to the command **in written
   order** (no reordering), so dynamic parts can sit between the command and trailing parts.
-- `opt <values>... [if=<flag>]` — command-side option(s), e.g. `opt "--overwrite" if=write`,
+- `opt <values>... [if=<flag> | unless=<flag>]` — command-side option(s), e.g. `opt "--overwrite" if=write`,
   `opt "--config" (var)config`.
-- `pos <values>... [if=<flag>]` — command-side positional value(s), e.g. `pos (var)paths`.
+- `pos <values>... [if=<flag> | unless=<flag>]` — command-side positional value(s), e.g. `pos (var)paths`.
 - Naming rule: full words (`flag`/`option`/`arg`) are rask's inputs; abbreviations
   (`opt`/`pos`) are what is passed to the command. Command-side `opt` covers both rask
   flags and options because, to the command, both are dash-prefixed options.
 - Behavior (identical for `opt` and `pos`):
   - `(var)<name>` references an input (KDL type annotation; no template engine).
   - if any referenced input is `#null` (omitted optional), the whole node is dropped;
-  - `if=<flag>` includes the node only when that flag is set;
+  - `if=<flag>` includes the node only when that flag is set; `unless=<flag>` only when it
+    is not (see the `unless=` design; a node takes at most one of them);
   - a variadic input expands to one argv element per value;
   - every appended value is shell-quoted.
 - Multiple `run` nodes run sequentially and stop at the first failure (parallel-by-default
@@ -236,7 +237,8 @@ built last.
   answers "what exactly runs?" better than any syntax can.
 - `run` children reject wrong names with a fix suggestion (e.g. `option` inside `run` →
   "did you mean `opt`?"). No KDL v1 detection or hints (decided by the author).
-- A `(var)` reference to an undeclared input, or `if=` naming a non-flag, is a config error.
+- A `(var)` reference to an undeclared input, or `if=`/`unless=` naming a non-flag, is a
+  config error.
 - Parallel hook execution runs all tasks to completion even if one fails; the hook exits
   non-zero if any failed.
 - `changed` is evaluated against staged files (`git diff --cached --name-only`); in v1 it
