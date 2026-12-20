@@ -1,0 +1,19 @@
+baseURL = "http://localhost:1313/"
+title = "rask"
+locale = "en"
+disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
+
+[params]
+  description = "A task runner configured in KDL, for humans and coding agents."
+
+[markup.highlight]
+  noClasses = false
+
+# The logos live in the repository's assets/logo, outside the site.
+# Declaring a mount replaces the default one for that target, so `static` is listed too.
+[[module.mounts]]
+  source = "static"
+  target = "static"
+[[module.mounts]]
+  source = "../assets/logo"
+  target = "static/logo"
