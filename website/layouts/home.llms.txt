@@ -1,0 +1,11 @@
+# {{ site.Title }}
+
+> {{ site.Params.description }}
+
+The pages below are Markdown. All of them in one file: {{ (.OutputFormats.Get "llmsfull").Permalink }}
+
+## Docs
+
+{{ range site.RegularPages.ByWeight -}}
+- [{{ .Title }}]({{ (.OutputFormats.Get "markdown").Permalink }}): {{ .Description }}
+{{ end -}}
