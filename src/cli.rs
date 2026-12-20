@@ -144,6 +144,11 @@ fn run_in_group(
         print!("{}", group_help(group, &members));
         return 0;
     }
+    let option = name.split('=').next().unwrap_or(name);
+    if TASK_GLOBALS.contains(&option) {
+        eprintln!("rask: {}", global_hint(option, name, &group.name, words));
+        return 2;
+    }
     match members.iter().find(|t| &t.name == name) {
         Some(task) => run_task(config, root, task, args, dry_run, interactive),
         None => {
@@ -309,16 +314,22 @@ fn misplaced_global(error: &clap::Error, task: &str, args: &[String]) -> Option<
     if !TASK_GLOBALS.contains(&option) {
         return None;
     }
-    let rest: Vec<&str> = args
-        .iter()
-        .map(String::as_str)
-        .filter(|a| a != arg)
-        .collect();
-    let suggestion = std::iter::once(format!("rask {option} {task}"))
-        .chain(rest.iter().map(|a| a.to_string()))
+    Some(global_hint(option, arg, task, args))
+}
+
+/// The hint for global `option` (written as `arg`) found among `words` after `target` (a task's
+/// CLI name or a group name): the same command with the option moved before the target.
+fn global_hint(option: &str, arg: &str, target: &str, words: &[String]) -> String {
+    let first = target.split(' ').next().unwrap_or(target);
+    // `--task` forces a name that matches a built-in; it takes the rest, so it comes last.
+    let forced = if BUILTINS.contains(&first) {
+        "--task "
+    } else {
+        ""
+    };
+    let suggestion = std::iter::once(format!("rask {option} {forced}{target}"))
+        .chain(words.iter().filter(|w| *w != arg).cloned())
         .collect::<Vec<_>>()
         .join(" ");
-    Some(format!(
-        "`{option}` is a rask option and must come before the task name: {suggestion}"
-    ))
+    format!("`{option}` is a rask option and must come before the task name: {suggestion}")
 }

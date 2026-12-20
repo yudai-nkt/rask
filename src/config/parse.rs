@@ -220,10 +220,13 @@ impl Cx {
             )
         };
         match (group, parts.as_slice()) {
-            (Some(g), [prefix, task]) if *prefix == g => Err(self.err(
-                format!("inside group `{g}`, write `call {task}`"),
-                node.span(),
-            )),
+            (Some(g), [prefix, task]) if *prefix == g => match config.task(name) {
+                Some(_) => Err(self.err(
+                    format!("inside group `{g}`, write `call {task}`"),
+                    node.span(),
+                )),
+                None => Err(unknown(name, "")),
+            },
             (Some(g), [_, _]) => Err(self.err(
                 format!("a task in group `{g}` can only call tasks in `{g}`"),
                 node.span(),
@@ -525,7 +528,7 @@ impl Cx {
         }
         if task.steps.is_empty() {
             return Err(self.err(
-                format!("task `{}` has no `run` or `call`", task.name),
+                format!("task `{}` has no `run` or `call`", task.full_name()),
                 node.span(),
             ));
         }

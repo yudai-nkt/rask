@@ -166,3 +166,18 @@ fn rejects_errors() {
         assert!(m.contains(want), "{src}\n→ {m}");
     }
 }
+
+#[test]
+fn empty_task_error_uses_full_name() {
+    let m = err("group fmt { task a { flag f } }").message;
+    assert!(m.contains("task `fmt.a` has no `run` or `call`"), "{m}");
+}
+
+#[test]
+fn full_name_of_missing_sibling_is_unknown() {
+    let m = err("group fmt { task a { run \"x\" }\n task b { call fmt.nope } }").message;
+    assert!(
+        m.contains("task `fmt.b` calls unknown task `fmt.nope`"),
+        "{m}"
+    );
+}
