@@ -35,8 +35,8 @@ task test desc="run tests" {
 }
 
 hook pre-commit parallel=#true {
-  task lint
-  task fmt "src/" write=#true config="oxfmt.json"
+  call lint
+  call fmt "src/" write=#true config="oxfmt.json"
   changed "**/*.{js,jsx,ts,tsx}"
 }
 "#;

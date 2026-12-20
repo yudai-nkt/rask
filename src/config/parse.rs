@@ -120,7 +120,8 @@ impl Cx {
         let mut changed = None;
         for child in children(node) {
             match child.name().value() {
-                "task" => tasks.push(self.call(child)?),
+                "call" => tasks.push(self.call(child)?),
+                "task" => return Err(self.task_as_call(child, "hook")),
                 "changed" => {
                     if name != "pre-commit" {
                         return Err(
@@ -131,7 +132,7 @@ impl Cx {
                 }
                 other => {
                     return Err(self.err(
-                        format!("unknown node `{other}` in hook; expected `task` or `changed`"),
+                        format!("unknown node `{other}` in hook; expected `call` or `changed`"),
                         child.span(),
                     ));
                 }
@@ -145,13 +146,21 @@ impl Cx {
         })
     }
 
+    /// `task` where a call belongs: calls are written `call` since task groups.
+    fn task_as_call(&self, node: &KdlNode, parent: &str) -> ConfigError {
+        self.err(
+            format!("unknown node `task` in {parent}; to call a task, write `call`"),
+            node.span(),
+        )
+    }
+
     fn call(&self, node: &KdlNode) -> Result<TaskCall> {
         let mut entries = node.entries().iter();
         let task = entries
             .next()
             .filter(|e| e.name().is_none())
             .and_then(|e| e.value().as_string())
-            .ok_or_else(|| self.err("`task` needs a task name", node.span()))?
+            .ok_or_else(|| self.err("`call` needs a task name", node.span()))?
             .to_string();
         let mut args = Vec::new();
         let mut props = Vec::new();
@@ -202,7 +211,7 @@ impl Cx {
             self.check_props(callee, call, child)?;
             invocation::from_call(callee, call)
                 .and_then(|provided| invocation::resolve(callee, provided))
-                .map_err(|e| self.err(format!("`task {}`: {e}", call.task), child.span()))?;
+                .map_err(|e| self.err(format!("`call {}`: {e}", call.task), child.span()))?;
         }
         Ok(())
     }
@@ -333,11 +342,12 @@ impl Cx {
                     runs.push(child);
                     task.steps.push(Step::Run(self.run(child)?));
                 }
-                "task" => task.steps.push(Step::Call(self.call(child)?)),
+                "call" => task.steps.push(Step::Call(self.call(child)?)),
+                "task" => return Err(self.task_as_call(child, "task")),
                 other => {
                     return Err(self.err(
                         format!(
-                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `task`"
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
                         ),
                         child.span(),
                     ));
@@ -346,7 +356,7 @@ impl Cx {
         }
         if task.steps.is_empty() {
             return Err(self.err(
-                format!("task `{}` has no `run` or `task`", task.name),
+                format!("task `{}` has no `run` or `call`", task.name),
                 node.span(),
             ));
         }
@@ -814,7 +824,7 @@ const GIT_HOOKS: &[&str] = &[
 
 /// The `task` children of a hook or task, matching its calls one to one.
 fn call_nodes(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
-    children(node).filter(|c| c.name().value() == "task")
+    children(node).filter(|c| c.name().value() == "call")
 }
 
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {

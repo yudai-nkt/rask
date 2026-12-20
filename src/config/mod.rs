@@ -33,7 +33,7 @@ pub struct Task {
     pub inputs: Vec<Input>,
     /// `env` children, in written order.
     pub envs: Vec<EnvVar>,
-    /// `run` and `task` children, in written order.
+    /// `run` and `call` children, in written order.
     pub steps: Vec<Step>,
 }
 
@@ -41,7 +41,7 @@ pub struct Task {
 #[derive(Debug, Clone)]
 pub enum Step {
     Run(Run),
-    /// `task <name> ...`: run another task at this point.
+    /// `call <name> ...`: run another task at this point.
     Call(TaskCall),
 }
 
@@ -159,7 +159,7 @@ pub struct Hook {
     pub changed: Option<String>,
 }
 
-/// `task <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
+/// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
 #[derive(Debug, Clone)]
 pub struct TaskCall {
     pub task: String,

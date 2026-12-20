@@ -17,7 +17,7 @@ fn stage(dir: &std::path::Path, file: &str) {
 #[test]
 fn changed_skips_when_nothing_matches() {
     let p = git_project(
-        "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }",
+        "task a { run \"touch ran\" }\nhook pre-commit { call a; changed \"**/*.ts\" }",
     );
     rask(p.path())
         .args(["hook", "run", "pre-commit"])
@@ -36,7 +36,7 @@ fn changed_skips_when_nothing_matches() {
 #[test]
 fn runs_when_staged_file_matches() {
     let p = git_project(
-        "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"**/*.ts\" }",
+        "task a { run \"touch ran\" }\nhook pre-commit { call a; changed \"**/*.ts\" }",
     );
     stage(p.path(), "x.ts");
     rask(p.path())
@@ -49,7 +49,7 @@ fn runs_when_staged_file_matches() {
 #[test]
 fn passes_hook_inputs_to_task() {
     let p = git_project(
-        "task f { flag w; arg path string; run \"echo f\" { opt \"--w\" if=w; pos (var)path } }\nhook pre-push { task f \"src\" w=#true }",
+        "task f { flag w; arg path string; run \"echo f\" { opt \"--w\" if=w; pos (var)path } }\nhook pre-push { call f \"src\" w=#true }",
     );
     rask(p.path())
         .args(["hook", "run", "pre-push"])
@@ -64,7 +64,7 @@ fn parallel_output_is_grouped_and_failures_do_not_stop_others() {
         r#"
 task a { run "echo a1; sleep 0.2; echo a2; exit 1" }
 task b { run "echo b1; sleep 0.1; echo b2" }
-hook pre-push parallel=#true { task a; task b }
+hook pre-push parallel=#true { call a; call b }
 "#,
     );
     let out = rask(p.path())
@@ -102,7 +102,7 @@ task b {
   env X "b"
   run #"echo "b:$X:${Y-none}""#
 }
-hook pre-push parallel=#true { task a; task b }
+hook pre-push parallel=#true { call a; call b }
 "##,
     );
     let out = rask(p.path())
@@ -122,7 +122,7 @@ hook pre-push parallel=#true { task a; task b }
 #[test]
 fn parallel_hook_captures_called_tasks_output() {
     let p = git_project(
-        "task a { run \"echo a\" }\ntask b { task a; run \"echo b\" }\ntask x { run \"echo x\" }\nhook pre-push parallel=#true { task b; task x }",
+        "task a { run \"echo a\" }\ntask b { call a; run \"echo b\" }\ntask x { run \"echo x\" }\nhook pre-push parallel=#true { call b; call x }",
     );
     rask(p.path())
         .args(["hook", "run", "pre-push"])

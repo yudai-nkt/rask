@@ -18,7 +18,7 @@ fn run_shim(repo: &std::path::Path, hook: &str, args: &[&str]) -> std::process::
 
 #[test]
 fn shim_accepts_arguments_git_passes() {
-    let p = git_project("task a { run \"touch ran\" }\nhook pre-push { task a }");
+    let p = git_project("task a { run \"touch ran\" }\nhook pre-push { call a }");
     rask(p.path()).args(["hook", "install"]).assert().success();
     let out = run_shim(
         p.path(),
@@ -41,7 +41,7 @@ fn hooks_work_when_config_is_in_a_subdirectory() {
     std::fs::remove_file(p.path().join("rask.kdl")).unwrap();
     std::fs::write(
         web.join("rask.kdl"),
-        "task a { run \"touch ran\" }\nhook pre-commit { task a; changed \"src/**/*.ts\" }",
+        "task a { run \"touch ran\" }\nhook pre-commit { call a; changed \"src/**/*.ts\" }",
     )
     .unwrap();
     rask(&web).args(["hook", "install"]).assert().success();
