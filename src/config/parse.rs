@@ -13,9 +13,8 @@ use crate::diagnostic::{self, Diagnostic, Severity};
 use crate::invocation;
 
 use super::{
-    Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, GIT_HOOKS, Group, Hook,
-    Input, InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec,
-    ValueType,
+    Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, Group, Hook, Input,
+    InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -51,14 +50,12 @@ pub fn analyze(source: &str, file_name: &str) -> Analysis {
     };
     let mut diagnostics = cx.errors.into_inner();
     diagnostic::sort(&mut diagnostics);
-    let hook_names = hooks.iter().map(|h| h.name.clone()).collect();
     let changed_globs = hooks
         .into_iter()
         .filter_map(|h| Some((h.changed?, h.changed_span?)))
         .collect();
     Analysis {
         config,
-        hook_names,
         changed_globs,
         diagnostics,
         src: cx.src,
@@ -1711,6 +1708,38 @@ fn ty_article(ty: ValueType) -> &'static str {
         ValueType::Int => "an int",
     }
 }
+
+/// Hook names git invokes (githooks(5)).
+const GIT_HOOKS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
 
 #[cfg(test)]
 mod tests {

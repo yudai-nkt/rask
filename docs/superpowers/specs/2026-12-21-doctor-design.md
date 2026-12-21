@@ -11,8 +11,7 @@ meaning, unlikely to be a task.
 
 Today every rask command already loads and validates `rask.kdl`, but it stops at the first
 error, has no notion of a warning, and only some mistakes are found before running. `doctor`
-reports every problem at once, adds warnings for things that are probably wrong, and checks
-the installed git hooks.
+reports every problem at once and adds warnings for things that are probably wrong.
 
 The checks are built as a list of diagnostics, not as printing code, so that a future rask
 language server can show the same diagnostics in an editor. Rich miette output is part of the
@@ -37,6 +36,8 @@ were dropped in review: a URL per diagnostic has to be kept in sync with the sit
 - No check that `run` commands exist on `PATH` for now. A `run` string is shell code (`PATH`
   set inside it or by a task's `env`, functions, quoting), so any check either warns wrongly or
   misses most cases; it needs its own design later.
+- No check of the installed git hook files (not installed, out of date, replaced, left
+  over) for now: it was built and then dropped in review to keep the change small.
 
 ## Approaches considered
 
@@ -55,7 +56,6 @@ were dropped in review: a URL per diagnostic has to be kept in sync with the sit
 | `changed` glob is invalid | error | no (still at hook run time, as now) | yes |
 | Unused input: a flag/option/arg no `opt`, `pos`, `env`, `if=` or `unless=` refers to | warning | no | yes |
 | A task or group named like a built-in (`hook`, `help`, `doctor`) | warning | no (the existing warning when the built-in runs stays) | yes |
-| Git hooks: a hook in `rask.kdl` not installed, its shim out of date, a non-rask script in its place, or a rask shim left for a hook no longer in `rask.kdl` | warning | no | yes (`doctor` only; never a language-server diagnostic) |
 
 Hook values and `changed` globs are deliberately not checked on load: a mistake there must not
 stop unrelated tasks from running.
@@ -95,10 +95,7 @@ Each diagnostic carries:
   here` for duplicates);
 - optional help (existing help texts are kept);
 
-Outside a git repository the hook checks are skipped; if `rask.kdl` declares hooks, one
-warning says they cannot be installed there (designer's call).
-
-A diagnostic without a location (e.g. a stale shim in `.git/hooks`) is allowed; it names the
+A diagnostic without a location (e.g. `rask.kdl` cannot be read) is allowed; it names the
 file in its message.
 
 ### Error recovery (approach A)
@@ -127,4 +124,3 @@ The docs ship in a separate PR, merged when the version with `doctor` is release
   them short).
 - Exact codes and label texts for each diagnostic.
 - miette's handler settings (colors when stderr is not a terminal).
-- Detecting an out-of-date shim (compare with what `install` would write now).

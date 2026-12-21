@@ -59,18 +59,12 @@ fn render_shows_code_and_labels_without_color() {
 
 #[test]
 fn spanless_diagnostic_renders() {
-    let d = Diagnostic {
-        severity: Severity::Warning,
-        code: "rask::hook_leftover",
-        message: "`.git/hooks/pre-push` was installed by rask but rask.kdl has no `hook pre-push`"
-            .into(),
-        span: None,
-        label: String::new(),
-        related: vec![],
-        help: None,
-        src: None,
-    };
-    assert!(render(&d, false).contains(".git/hooks/pre-push"));
+    let d = Diagnostic::spanless(
+        Severity::Error,
+        "rask::io",
+        "cannot read /project/rask.kdl: Permission denied",
+    );
+    assert!(render(&d, false).contains("/project/rask.kdl"));
 }
 
 #[test]
@@ -135,21 +129,13 @@ fn repeated_condition_points_at_the_first_one() {
 #[test]
 fn render_does_not_wrap_long_messages() {
     // Longer than miette's default width (200 columns), which would split it.
-    let path = format!(
-        "/{}.git/hooks/pre-push",
-        "deeply/nested/project/".repeat(10)
+    let path = format!("/{}rask.kdl", "deeply/nested/project/".repeat(10));
+    let d = Diagnostic::spanless(
+        Severity::Error,
+        "rask::io",
+        format!("cannot read {path}: Permission denied (os error 13)"),
     );
-    let d = Diagnostic {
-        severity: Severity::Warning,
-        code: "rask::hook_leftover",
-        message: format!("`{path}` was installed by rask but rask.kdl has no `hook pre-push`"),
-        span: None,
-        label: String::new(),
-        related: vec![],
-        help: None,
-        src: None,
-    };
     let text = render(&d, false);
     assert!(text.contains(&path), "{text}");
-    assert!(text.contains("`hook pre-push`"), "{text}");
+    assert!(text.contains("Permission denied"), "{text}");
 }

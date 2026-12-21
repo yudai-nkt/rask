@@ -87,8 +87,7 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         return 2;
     };
     if let Some(Command::Doctor) = cli.command {
-        let root = path.parent().unwrap_or(Path::new("."));
-        return doctor::run(&path, root);
+        return doctor::run(&path);
     }
     let config = match config::load(&path) {
         Ok(config) => config,

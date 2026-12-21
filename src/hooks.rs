@@ -6,7 +6,7 @@ use std::process::Command;
 
 use std::io::Write;
 
-use crate::config::{Config, GIT_HOOKS};
+use crate::config::Config;
 use crate::render::Plan;
 use crate::{exec, invocation, render};
 
@@ -77,11 +77,6 @@ fn hook_path(root: &Path, name: &str) -> Result<PathBuf, HookError> {
     })
 }
 
-/// Directory git keeps hooks in, honoring `core.hooksPath` and worktrees.
-fn hooks_dir(root: &Path) -> Result<PathBuf, HookError> {
-    hook_path(root, "").map(|p| p.components().collect())
-}
-
 /// Writes a shim for every hook in `config`; returns the paths written.
 pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>, HookError> {
     let io = |e: std::io::Error| HookError::Io(e.to_string());
@@ -107,59 +102,6 @@ pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>
         written.push(path);
     }
     Ok(written)
-}
-
-/// How an installed hook file relates to what `install` would write.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ShimState {
-    Missing,
-    Current,
-    /// Installed by rask, but different from what `install` would write now.
-    Outdated,
-    /// Not installed by rask.
-    Foreign,
-    /// Installed by rask for a hook the config no longer declares.
-    Leftover,
-}
-
-/// The state of each hook's file: every hook in `config`, then every other git hook that has a
-/// shim installed by rask.
-pub fn install_status(
-    config: &Config,
-    root: &Path,
-) -> Result<Vec<(String, PathBuf, ShimState)>, HookError> {
-    let config_dir = dir_in_repo(root)?;
-    let mut out = Vec::new();
-    for hook in &config.hooks {
-        let path = hook_path(root, &hook.name)?;
-        let state = match std::fs::read_to_string(&path) {
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => ShimState::Missing,
-            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => ShimState::Foreign,
-            Err(e) => return Err(HookError::Io(format!("{}: {e}", path.display()))),
-            Ok(text) if !text.lines().any(|l| l == MARKER) => ShimState::Foreign,
-            Ok(text) if text != shim(&hook.name, &config_dir) => ShimState::Outdated,
-            Ok(_) => ShimState::Current,
-        };
-        out.push((hook.name.clone(), path, state));
-    }
-    let dir = hooks_dir(root)?;
-    for name in GIT_HOOKS.iter().filter(|n| config.hook(n).is_none()) {
-        let path = dir.join(name);
-        match std::fs::read_to_string(&path) {
-            // Missing, or not UTF-8 and so not a shim rask wrote.
-            Err(e)
-                if matches!(
-                    e.kind(),
-                    std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData
-                ) => {}
-            Err(e) => return Err(HookError::Io(format!("{}: {e}", path.display()))),
-            Ok(text) if text.lines().any(|l| l == MARKER) => {
-                out.push((name.to_string(), path, ShimState::Leftover));
-            }
-            Ok(_) => {}
-        }
-    }
-    Ok(out)
 }
 
 /// Whether any staged file matches `glob`.
