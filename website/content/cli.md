@@ -145,12 +145,11 @@ finds at once:
     written by rask, or a script rask installed for a hook that `rask.kdl` no longer
     has.
 
-Each problem is shown with its place in the file, a code such as `rask::unused_input`, and
-a link to the reference page of the node:
+Each problem is shown with its place in the file and a code such as `rask::unused_input`:
 
 ```console
 $ rask doctor
-rask::unknown_task (https://yudai-nkt.github.io/rask/config/call/)
+rask::unknown_task
 
   × task `lint` calls unknown task `nope`
    ╭─[/path/to/project/rask.kdl:7:13]
@@ -160,7 +159,7 @@ rask::unknown_task (https://yudai-nkt.github.io/rask/config/call/)
    ·                  ╰── no such task
    ╰────
 
-rask::unused_input (https://yudai-nkt.github.io/rask/config/inputs/)
+rask::unused_input
 
   ⚠ `mode` is declared but never used
    ╭─[/path/to/project/rask.kdl:3:3]
