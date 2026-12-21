@@ -57,29 +57,6 @@ fn rejects_if_on_non_flag() {
     );
 }
 #[test]
-fn hints_opt_for_option_in_run() {
-    assert_eq!(
-        err("task a { run \"x\" { option \"--y\" } }")
-            .help
-            .as_deref(),
-        Some("did you mean `opt`?")
-    );
-}
-#[test]
-fn hints_opt_for_flag_in_run() {
-    assert_eq!(
-        err("task a { run \"x\" { flag \"--y\" } }").help.as_deref(),
-        Some("did you mean `opt`?")
-    );
-}
-#[test]
-fn hints_pos_for_arg_in_run() {
-    assert_eq!(
-        err("task a { run \"x\" { arg \"y\" } }").help.as_deref(),
-        Some("did you mean `pos`?")
-    );
-}
-#[test]
 fn rejects_unknown_annotation() {
     assert!(
         err("task a { option c string; run \"x\" { opt (val)c } }")

@@ -121,17 +121,6 @@ fn group_task_name_alone_is_unknown() {
 
 const HOOK_GROUP: &str = "group hook { task x { run \"echo x\" } }";
 
-#[test]
-fn group_named_like_builtin_warns() {
-    let p = git_project(HOOK_GROUP);
-    rask(p.path())
-        .args(["hook", "install"])
-        .assert()
-        .stderr(predicate::str::contains(
-            "`hook` is both a group and a built-in command",
-        ));
-}
-
 // Review Focus 3
 #[test]
 fn forced_group_task_runs() {
@@ -149,17 +138,6 @@ fn listing_forces_builtin_named_group() {
     let out = rask(p.path()).assert().code(2).get_output().stderr.clone();
     let v: serde_json::Value = serde_json::from_slice(&out).unwrap();
     assert_eq!(v["tasks"][0]["invocation"], "rask --task hook x");
-}
-
-// Review Focus 5
-#[test]
-fn misplaced_global_after_group_task() {
-    let p = project(KDL);
-    rask(p.path())
-        .args(["fmt", "rust", "--dry-run"])
-        .assert()
-        .code(2)
-        .stderr(predicate::str::contains("rask --dry-run fmt rust"));
 }
 
 #[test]
@@ -181,45 +159,4 @@ fn parallel_hook_captures_group_task_output() {
         .assert()
         .success()
         .stdout(predicate::str::contains("==> fmt sh\nsh\n"));
-}
-
-#[test]
-fn misplaced_global_after_group_name() {
-    let p = project(KDL);
-    rask(p.path())
-        .args(["fmt", "--dry-run", "rust", "--check"])
-        .assert()
-        .code(2)
-        .stderr("rask: `--dry-run` is a rask option and must come before the task name: rask --dry-run fmt rust --check\n");
-    rask(p.path())
-        .args(["fmt", "--dry-run"])
-        .assert()
-        .code(2)
-        .stderr(predicate::str::contains(
-            "before the task name: rask --dry-run fmt\n",
-        ));
-}
-
-#[test]
-fn misplaced_global_keeps_task_for_builtin_named_group() {
-    let p = project(HOOK_GROUP);
-    rask(p.path())
-        .args(["--task", "hook", "x", "--dry-run"])
-        .assert()
-        .code(2)
-        .stderr(predicate::str::contains(
-            "before the task name: rask --dry-run --task hook x\n",
-        ));
-}
-
-#[test]
-fn misplaced_global_keeps_task_for_builtin_named_task() {
-    let p = project("task hook { arg p string default=\"d\"; run \"echo\" { pos (var)p } }");
-    rask(p.path())
-        .args(["--task", "hook", "--dry-run", "hi"])
-        .assert()
-        .code(2)
-        .stderr(predicate::str::contains(
-            "before the task name: rask --dry-run --task hook hi\n",
-        ));
 }

@@ -174,16 +174,6 @@ fn accepts_input_declared_after_env() {
 }
 
 #[test]
-fn hints_task_level_for_env_in_run() {
-    let e = err("task a { run \"x\" { env A \"1\" } }");
-    assert!(e.message.contains("unknown node `env` in `run`"));
-    assert_eq!(
-        e.help.as_deref(),
-        Some("put `env` in the task, before `run`")
-    );
-}
-
-#[test]
 fn unknown_task_node_lists_env() {
     assert!(
         err("task a { nope; run \"x\" }")

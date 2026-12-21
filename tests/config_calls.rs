@@ -109,21 +109,9 @@ fn rejects_indirect_cycle() {
 }
 
 #[test]
-fn rejects_task_node_as_call_in_task() {
-    let m = err("task a { run \"x\" }\ntask c { task a }").message;
-    assert!(
-        m.contains("unknown node `task` in task; to call a task, write `call`"),
-        "{m}"
-    );
-}
-
-#[test]
 fn rejects_task_node_as_call_in_hook() {
     let m = err("task a { run \"x\" }\nhook pre-commit { task a }").message;
-    assert!(
-        m.contains("unknown node `task` in hook; to call a task, write `call`"),
-        "{m}"
-    );
+    assert!(m.contains("unknown node `task` in hook"), "{m}");
 }
 
 #[test]

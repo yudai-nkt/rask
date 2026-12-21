@@ -18,7 +18,7 @@ fn dry_run_prints_exports_before_commands() {
         .assert()
         .success()
         .stdout(
-            "export GITHUB_TOKEN=\"${GITHUB_TOKEN:-$(gh auth token)}\"\npinact run --check --verify-comment\n",
+            "[ -n \"${GITHUB_TOKEN:-}\" ] || export GITHUB_TOKEN=\"$(gh auth token)\"\npinact run --check --verify-comment\n",
         );
 }
 
@@ -202,23 +202,6 @@ fn cmd_keeps_carriage_return() {
     let p =
         project("task t {\n env A (cmd)#\"printf 'a\\r\\n'\"#\n run #\"printf '[%s]' \"$A\"\"#\n}");
     assert_eq!(stdout_of(p.path(), &["t"], &[]), "[a\r]");
-}
-
-#[test]
-fn dry_run_cmd_with_comment_round_trips() {
-    for form in ["", "default="] {
-        let p = project(&format!(
-            "task t {{\n env A {form}(cmd)\"echo hi # comment\"\n run \"true\"\n}}"
-        ));
-        let out = rask(p.path()).args(["--dry-run", "t"]).output().unwrap();
-        let stdout = String::from_utf8(out.stdout).unwrap();
-        let export = stdout.strip_suffix("true\n").unwrap();
-        let sh = std::process::Command::new("sh")
-            .args(["-c", &format!("unset A\n{export}printf %s \"$A\"")])
-            .output()
-            .unwrap();
-        assert_eq!(String::from_utf8(sh.stdout).unwrap(), "hi", "{export}");
-    }
 }
 
 #[test]

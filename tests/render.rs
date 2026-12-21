@@ -127,11 +127,11 @@ mod env {
             ),
             (
                 line("A", true, Cmd("gh auth token".into())),
-                r#"export A="${A:-$(gh auth token)}""#,
+                r#"[ -n "${A:-}" ] || export A="$(gh auth token)""#,
             ),
             (
                 line("A", true, Text("info".into())),
-                r#"export A="${A:-info}""#,
+                r#"[ -n "${A:-}" ] || export A=info"#,
             ),
         ];
         for (l, want) in cases {

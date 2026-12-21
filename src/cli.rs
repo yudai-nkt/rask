@@ -109,7 +109,6 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         (Some(words), _) | (None, Some(Command::Task(words))) => words,
         (None, Some(Command::Doctor)) => unreachable!("handled before loading the config"),
         (None, Some(Command::Hook { command })) => {
-            warn_if_shadowed(&config, "hook");
             return report(match command {
                 HookCommand::Install { force } => {
                     hooks::install(&config, &root, force).map(|paths| {
@@ -155,11 +154,6 @@ fn run_in_group(
     if name == "-h" || name == "--help" {
         print!("{}", group_help(group, &members));
         return 0;
-    }
-    let option = name.split('=').next().unwrap_or(name);
-    if TASK_GLOBALS.contains(&option) {
-        eprintln!("rask: {}", global_hint(option, name, &group.name, words));
-        return 2;
     }
     match members.iter().find(|t| &t.name == name) {
         Some(task) => run_task(config, root, task, args, dry_run, interactive),
@@ -214,18 +208,6 @@ fn choose(config: &Config, root: &Path, tasks: &[&Task], dry_run: bool, interact
     }
 }
 
-fn warn_if_shadowed(config: &Config, builtin: &str) {
-    if config.task(builtin).is_some() {
-        eprintln!(
-            "rask: `{builtin}` is both a task and a built-in command; running the built-in (use `rask --task {builtin}` for the task)"
-        );
-    } else if config.group(builtin).is_some() {
-        eprintln!(
-            "rask: `{builtin}` is both a group and a built-in command; running the built-in (use `rask --task {builtin} <task>` for the group)"
-        );
-    }
-}
-
 fn report(result: Result<i32, hooks::HookError>) -> i32 {
     result.unwrap_or_else(|e| {
         eprintln!("rask: {e}");
@@ -244,10 +226,6 @@ fn run_task(
     let mut provided = match invocation::parse_args(task, args) {
         Ok(provided) => provided,
         Err(UsageError::Cli(e)) => {
-            if let Some(hint) = misplaced_global(&e, &task.cli_name(), args) {
-                eprintln!("rask: {hint}");
-                return 2;
-            }
             let _ = e.print();
             return e.exit_code();
         }
@@ -307,41 +285,4 @@ fn prompt_failed(e: interactive::PromptError) -> i32 {
             2
         }
     }
-}
-
-/// Global options that change how a task runs, and so are easy to type after the task name.
-const TASK_GLOBALS: &[&str] = &["--dry-run", "--no-interactive", "--task"];
-
-/// When a task rejects an argument that is one of rask's own global options (the task has no
-/// input by that name, or clap would have accepted it), explain that it goes before the task.
-fn misplaced_global(error: &clap::Error, task: &str, args: &[String]) -> Option<String> {
-    use clap::error::{ContextKind, ContextValue, ErrorKind};
-    if error.kind() != ErrorKind::UnknownArgument {
-        return None;
-    }
-    let Some(ContextValue::String(arg)) = error.get(ContextKind::InvalidArg) else {
-        return None;
-    };
-    let option = arg.split('=').next().unwrap_or(arg);
-    if !TASK_GLOBALS.contains(&option) {
-        return None;
-    }
-    Some(global_hint(option, arg, task, args))
-}
-
-/// The hint for global `option` (written as `arg`) found among `words` after `target` (a task's
-/// CLI name or a group name): the same command with the option moved before the target.
-fn global_hint(option: &str, arg: &str, target: &str, words: &[String]) -> String {
-    let first = target.split(' ').next().unwrap_or(target);
-    // `--task` forces a name that matches a built-in; it takes the rest, so it comes last.
-    let forced = if BUILTINS.contains(&first) {
-        "--task "
-    } else {
-        ""
-    };
-    let suggestion = std::iter::once(format!("rask {option} {forced}{target}"))
-        .chain(words.iter().filter(|w| *w != arg).cloned())
-        .collect::<Vec<_>>()
-        .join(" ");
-    format!("`{option}` is a rask option and must come before the task name: {suggestion}")
 }
