@@ -58,7 +58,7 @@ a:hover { text-decoration-thickness: 3px; }
 /* The nav is a popover (no script): on wide screens it is reset to an ordinary inline nav and
    the toggle is hidden; on narrow screens the toggle opens it as a menu below itself. */
 .nav-toggle { display: none; }
-@media (width >= 47rem) {
+@media (width >= 48rem) {
   .site-header nav[popover] {
     display: flex; align-items: center; gap: 1rem;
     position: static; inset: auto; width: auto; height: auto;
@@ -70,7 +70,7 @@ a:hover { text-decoration-thickness: 3px; }
     clip-path: inset(50%); white-space: nowrap;
   }
 }
-@media (width < 47rem) {
+@media (width < 48rem) {
   .nav-toggle {
     display: grid; place-items: center; margin-left: auto; padding: 0.375rem;
     border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--fg);
