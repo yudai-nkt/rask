@@ -143,8 +143,6 @@ pub fn render(d: &Diagnostic, color: bool) -> String {
     };
     let mut out = String::new();
     GraphicalReportHandler::new_themed(theme)
-        // Wrapping splits paths and words such as `pre-push` across lines.
-        .with_wrap_lines(false)
         .render_report(&mut out, d)
         .expect("writing to a String does not fail");
     out

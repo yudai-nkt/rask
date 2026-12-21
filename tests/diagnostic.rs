@@ -107,35 +107,3 @@ fn other_duplicates_point_at_the_first_definition() {
         assert_eq!(d.label, "defined again here", "{src}");
     }
 }
-
-#[test]
-fn repeated_condition_points_at_the_first_one() {
-    for (src, first) in [
-        ("task a { flag f; run \"x\" { pos \"p\" if=f if=f } }", 35),
-        (
-            "task a { flag f; env A \"1\" unless=f unless=f; run \"x\" }",
-            27,
-        ),
-    ] {
-        let d = first_err(src);
-        assert_eq!(d.code, "rask::duplicate", "{src}");
-        assert_eq!(d.label, "given again here", "{src}");
-        assert_eq!(d.related.len(), 1, "{src}");
-        assert_eq!(d.related[0].0.offset(), first, "{src}");
-        assert_eq!(d.related[0].1, "first defined here", "{src}");
-    }
-}
-
-#[test]
-fn render_does_not_wrap_long_messages() {
-    // Longer than miette's default width (200 columns), which would split it.
-    let path = format!("/{}rask.kdl", "deeply/nested/project/".repeat(10));
-    let d = Diagnostic::spanless(
-        Severity::Error,
-        "rask::io",
-        format!("cannot read {path}: Permission denied (os error 13)"),
-    );
-    let text = render(&d, false);
-    assert!(text.contains(&path), "{text}");
-    assert!(text.contains("Permission denied"), "{text}");
-}
