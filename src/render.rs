@@ -103,24 +103,15 @@ pub fn call_label(call: &TaskCall) -> String {
 }
 
 /// `--dry-run` output for a plan: its `export` lines, then each step. A call is introduced by
-/// its label as `#` comment lines; one with its own `env` is wrapped in `( ... )` so pasting the output
-/// does not leak those variables into later steps.
+/// its label as a `#` comment line.
 pub fn dry_run(plan: &Plan) -> Vec<String> {
     let mut lines: Vec<String> = plan.env.iter().map(export_line).collect();
     for step in &plan.steps {
         match step {
             PlanStep::Cmd(cmd) => lines.push(cmd.clone()),
             PlanStep::Call { label, plan } => {
-                // A quoted value may span lines; keep every line of the label a comment.
-                lines.extend(label.split('\n').map(|l| format!("# {l}")));
-                let wrap = !plan.env.is_empty();
-                if wrap {
-                    lines.push("(".to_string());
-                }
+                lines.push(format!("# {label}"));
                 lines.extend(dry_run(plan));
-                if wrap {
-                    lines.push(")".to_string());
-                }
             }
         }
     }

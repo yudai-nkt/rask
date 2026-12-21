@@ -68,7 +68,7 @@ fn rejects_bad_int_default() {
     assert!(
         err("task a { option j int default=\"x\"; run \"x\" }")
             .message
-            .contains("default for `j` is not an int")
+            .contains("`x` is not an int (for `j`)")
     );
 }
 #[test]
@@ -116,7 +116,7 @@ fn rejects_duplicate_task() {
     assert!(
         err("task a { run \"x\" }\ntask a { run \"y\" }")
             .message
-            .contains("task `a` is defined more than once")
+            .contains("`a` is defined more than once")
     );
 }
 #[test]

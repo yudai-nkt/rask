@@ -154,15 +154,14 @@ impl Cx {
                     };
                     let name = task.task.name.clone();
                     if let Some((_, first)) = top_level.iter().find(|(n, _)| *n == name) {
-                        let message = if groups.iter().any(|(g, _)| g.name == name) {
-                            format!("`{name}` is defined more than once")
-                        } else {
-                            format!("task `{name}` is defined more than once")
-                        };
                         self.report(
-                            self.err("rask::duplicate", message, node.span())
-                                .label(DEFINED_AGAIN)
-                                .related(first.span(), FIRST_DEFINED),
+                            self.err(
+                                "rask::duplicate",
+                                format!("`{name}` is defined more than once"),
+                                node.span(),
+                            )
+                            .label(DEFINED_AGAIN)
+                            .related(first.span(), FIRST_DEFINED),
                         );
                         continue;
                     }
@@ -315,17 +314,6 @@ impl Cx {
                         continue;
                     }
                     members.push(task);
-                }
-                "group" => {
-                    child_failed = true;
-                    self.report(
-                        self.err(
-                            "rask::unknown_node",
-                            "groups cannot be nested",
-                            child.span(),
-                        )
-                        .label("group inside a group"),
-                    );
                 }
                 other => {
                     child_failed = true;
@@ -1051,7 +1039,7 @@ impl Cx {
             None => DefaultValue::Required,
             Some(e) if e.value().is_null() => DefaultValue::Null,
             Some(e) => {
-                let value = self.default_value(e, ty, &name)?;
+                let value = self.scalar(e, ty, &name)?;
                 if !choices.is_empty() && !choices.contains(&value) {
                     return Err(self
                         .err(
@@ -1076,17 +1064,6 @@ impl Cx {
                 variadic,
                 choices,
             }),
-        })
-    }
-
-    fn default_value(&self, entry: &KdlEntry, ty: ValueType, name: &str) -> Result<String> {
-        self.scalar(entry, ty, name).map_err(|_| {
-            self.err(
-                "rask::invalid_value",
-                format!("default for `{name}` is not {}", ty_article(ty)),
-                entry.span(),
-            )
-            .label(format!("not {}", ty_article(ty)))
         })
     }
 
@@ -1294,23 +1271,14 @@ impl Cx {
     /// Reads an `if=` or `unless=` entry into `cond`; a node takes at most one of them.
     fn cond(&self, entry: &KdlEntry, cond: &mut Option<Cond>) -> Result<()> {
         let key = entry.name().map_or("if", |n| n.value());
-        if let Some(existing) = cond {
-            let e = if existing.negated == (key == "unless") {
-                self.err(
-                    "rask::duplicate",
-                    format!("`{key}=` is given more than once"),
-                    entry.span(),
-                )
-                .label("given again here")
-            } else {
-                self.err(
+        if cond.is_some() {
+            return Err(self
+                .err(
                     "rask::invalid_value",
-                    "use either `if=` or `unless=`, not both",
+                    "give one `if=` or `unless=`",
                     entry.span(),
                 )
-                .label("a second condition")
-            };
-            return Err(e);
+                .label("a second condition"));
         }
         let flag = entry.value().as_string().ok_or_else(|| {
             self.err(
@@ -1489,13 +1457,6 @@ fn literal_text(value: &KdlValue) -> String {
     match value {
         KdlValue::String(s) => s.clone(),
         other => other.to_string(),
-    }
-}
-
-fn ty_article(ty: ValueType) -> &'static str {
-    match ty {
-        ValueType::String => "a string",
-        ValueType::Int => "an int",
     }
 }
 
