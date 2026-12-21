@@ -9,11 +9,11 @@ weight: 50
 ```kdl
 task test {
   flag release
-  arg filter string default=#null
+  pos filter string default=#null
 
   run "cargo test" {
-    opt "--release" if=release
-    pos (var)filter
+    arg "--release" if=release
+    arg (var)filter
   }
 }
 
@@ -28,23 +28,23 @@ task ci {
 ## call
 
 ```text
-call <task> [<arg value>...] [<flag>=#true|#false] [<option>=<value>]
+call <task> [<pos value>...] [<flag>=#true|#false] [<opt>=<value>]
 ```
 
 | Argument | Meaning |
 |---|---|
 | `task` | The task to run. A task in a group is written `group.task`, or by its bare name from inside the group; see [calling a task in a group](group.md#calling-a-task-in-a-group). |
-| `arg value`... | Values for the called task's args, in order. Args left out take their defaults; required ones must be given. |
+| `pos value`... | Values for the called task's `pos` inputs, in order. Those left out take their defaults; required ones must be given. |
 
 | Property | Meaning | If omitted |
 |---|---|---|
 | `<flag>=#true` or `#false` | Sets a flag of the called task. | The flag is not set. |
-| `<option>=<value>` | Sets an option of the called task; a string or an int. | The option's default; a required option must be given. |
+| `<opt>=<value>` | Sets an `opt` of the called task; a string or an int. | The opt's default; a required opt must be given. |
 
 `call` has no children.
 
 - A call is checked when rask loads `rask.kdl`: the task must exist and the properties
-  must name its flags and options. In a task, the call must also give the called task's
+  must name its flags and opts. In a task, the call must also give the called task's
   required inputs.
 - A task cannot call itself, directly or through other tasks.
 - The called task gets the caller's environment variables; what it sets with `env` stays

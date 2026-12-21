@@ -121,11 +121,11 @@ Keys are printed in alphabetical order; their order carries no meaning.
 - `invocation`: the command that runs it; it uses `rask --task` when the name matches a
   built-in command.
 - `inputs`, in declaration order:
-  - `kind`: `flag`, `option` or `arg`;
+  - `kind`: `flag`, `opt` or `pos`;
   - `cli`: how the input is written (`--check`, `--config <config>`, `<paths>...`);
   - `type`: `string`, `int`, or `null` for a flag;
-  - `default`: `false` for a flag; for an option or arg, its default value as a string
-    (also for an `int` input), a list of one string for a variadic arg, or `null` when
+  - `default`: `false` for a flag; for an `opt` or `pos`, its default value as a string
+    (also for an `int` input), a list of one string for a variadic `pos`, or `null` when
     it has none;
   - `required`, `variadic`, `choices` and `desc` as declared.
 
@@ -139,7 +139,7 @@ finds at once:
   mistakes in hooks that are otherwise found only when the hook runs: a call's input
   values and the `changed` glob.
 - **Warnings**: things that are probably wrong but do not stop anything:
-  - an input that no `opt`, `pos`, `env`, `if=` or `unless=` uses;
+  - an input that no `arg`, `env`, `if=` or `unless=` uses;
   - a task or group named like a built-in command, which `rask <name>` does not reach.
 
 Each problem is shown with its place in the file and a code such as `rask::unused_input`:
@@ -161,10 +161,10 @@ rask::unused_input
   ⚠ `mode` is declared but never used
    ╭─[/path/to/project/rask.kdl:3:3]
  2 │   flag check
- 3 │   option mode string default="check"
-   ·   ─────────────────┬────────────────
-   ·                    ╰── never used
- 4 │   run "shfmt" { opt "-d" if=check }
+ 3 │   opt mode string default="check"
+   ·   ───────────────┬───────────────
+   ·                  ╰── never used
+ 4 │   run "shfmt" { arg "-d" if=check }
    ╰────
   help: refer to it with (var)mode, or remove it
 

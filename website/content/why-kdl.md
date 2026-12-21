@@ -31,13 +31,13 @@ rask uses KDL v2.
 A task runner's configuration is mostly commands and the words that go into them. KDL
 lets each of those be one node, so the file reads top to bottom as what will run:
 
-- **The first word says what a line is.** `flag`, `run`, `opt`, `call`: the kind of every
+- **The first word says what a line is.** `flag`, `run`, `arg`, `call`: the kind of every
   line is the node name, not a key among others or a `type:` field.
 - **Order is kept.** A task's steps, the words of a command and positional args all
   depend on order. KDL children are ordered and may repeat, so several `run` and `call`
-  steps, or several `opt` words, are written one after another.
+  steps, or several `arg` words, are written one after another.
 - **Arguments and properties are different things.** The value of a node goes in
-  arguments (`opt "--diff"`); what modifies it goes in properties (`if=check`).
+  arguments (`arg "--diff"`); what modifies it goes in properties (`if=check`).
 - **References are values, not string syntax.** `(var)paths` is a value annotated as a
   reference to an input. There is no `${...}` to escape, and rask can check every
   reference when it loads the file.
@@ -60,12 +60,12 @@ calls it and then runs the tests.
 ```kdl
 task fmt desc="format shell scripts" {
   flag check desc="only check formatting; do not write"
-  arg paths string variadic=#true default="scripts" desc="files to format"
+  pos paths string variadic=#true default="scripts" desc="files to format"
 
   run "shfmt" {
-    opt "--diff" if=check
-    opt "--write" unless=check
-    pos (var)paths
+    arg "--diff" if=check
+    arg "--write" unless=check
+    arg (var)paths
   }
 }
 
@@ -90,7 +90,7 @@ flag = "check"
 desc = "only check formatting; do not write"
 
 [[tasks.fmt.inputs]]
-arg = "paths"
+pos = "paths"
 type = "string"
 variadic = true
 default = "scripts"
@@ -99,9 +99,9 @@ desc = "files to format"
 [[tasks.fmt.steps]]
 run = "shfmt"
 words = [
-  { opt = "--diff", if = "check" },
-  { opt = "--write", unless = "check" },
-  { pos = { var = "paths" } },
+  { arg = "--diff", if = "check" },
+  { arg = "--write", unless = "check" },
+  { arg = { var = "paths" } },
 ]
 
 [tasks.check]
@@ -124,7 +124,7 @@ tasks:
     inputs:
       - flag: check
         desc: only check formatting; do not write
-      - arg: paths
+      - pos: paths
         type: string
         variadic: true
         default: scripts
@@ -132,11 +132,11 @@ tasks:
     steps:
       - run: shfmt
         words:
-          - opt: --diff
+          - arg: --diff
             if: check
-          - opt: --write
+          - arg: --write
             unless: check
-          - pos: { var: paths }
+          - arg: { var: paths }
   check:
     desc: run every check
     steps:
@@ -153,7 +153,7 @@ What the comparison shows:
 - **Where a step starts.** In KDL every step is one line that starts with `run` or
   `call`. In TOML each step is a `[[tasks.<name>.steps]]` header whose kind is found in
   the keys below it; in YAML it is a `-` whose kind is the first key.
-- **The command line.** `run "shfmt" { opt "--diff" if=check ... }` keeps a command and
+- **The command line.** `run "shfmt" { arg "--diff" if=check ... }` keeps a command and
   its words together, in order. TOML and YAML need a separate `words` list of small maps.
 - **Keeping the shape in your head.** TOML repeats the full path
   (`tasks.fmt.steps`) for every entry; YAML depends on getting each indentation level

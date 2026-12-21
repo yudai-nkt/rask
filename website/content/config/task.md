@@ -10,12 +10,12 @@ environment its commands get, and the steps it runs.
 ```kdl
 task fmt desc="format shell scripts" {
   flag check desc="only check formatting; do not write"
-  arg paths string variadic=#true default="scripts" desc="files to format"
+  pos paths string variadic=#true default="scripts" desc="files to format"
 
   run "shfmt" {
-    opt "--diff" if=check
-    opt "--write" unless=check
-    pos (var)paths
+    arg "--diff" if=check
+    arg "--write" unless=check
+    arg (var)paths
   }
 }
 ```
@@ -24,7 +24,7 @@ task fmt desc="format shell scripts" {
 
 ```text
 task <name> [desc="..."] {
-  // inputs: flag, option, arg
+  // inputs: flag, opt, pos
   // env
   // steps: run, call
 }
@@ -40,7 +40,7 @@ task <name> [desc="..."] {
 
 | Child | Meaning |
 |---|---|
-| [`flag`, `option`, `arg`](inputs.md) | The task's command-line inputs. |
+| [`flag`, `opt`, `pos`](inputs.md) | The task's command-line inputs. |
 | [`env`](env.md) | An environment variable for the task's commands. |
 | [`run`](run.md) | A step: a command to run. |
 | [`call`](call.md) | A step: another task to run. |

@@ -27,10 +27,10 @@ Each node has its own page. Indentation shows which node goes inside which:
 
 ```text
 task <name>                   a task, run as rask <name>
-├── flag, option, arg         its command-line inputs
+├── flag, opt, pos            its command-line inputs
 ├── env                       an environment variable for its commands
 ├── run "<command>"           a command to run
-│   └── opt, pos              words appended to the command
+│   └── arg                   words appended to the command
 └── call <task>               another task to run
 group <name>                  tasks under a shared first word
 └── task <name>
@@ -42,8 +42,8 @@ hook <git-hook>               tasks to run from a git hook
 | Page | Nodes |
 |---|---|
 | [task](task.md) | `task` |
-| [Inputs](inputs.md) | `flag`, `option`, `arg`, `choices` |
-| [run](run.md) | `run`, `opt`, `pos` |
+| [Inputs](inputs.md) | `flag`, `opt`, `pos`, `choices` |
+| [run](run.md) | `run`, `arg` |
 | [env](env.md) | `env` |
 | [call](call.md) | `call` |
 | [group](group.md) | `group` |

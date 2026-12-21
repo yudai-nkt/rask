@@ -13,7 +13,7 @@ task fmt desc="format Rust code" {
   flag check desc="only check formatting; do not write"
 
   run "cargo fmt" {
-    opt "--check" if=check
+    arg "--check" if=check
   }
 }
 ```
