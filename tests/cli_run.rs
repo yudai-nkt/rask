@@ -84,7 +84,7 @@ fn task_help_lists_inputs() {
 
 #[test]
 fn config_error_exits_2() {
-    let p = project("task a { option o bool; run \"true\" }");
+    let p = project("task a { opt o bool; run \"true\" }");
     rask(p.path())
         .arg("a")
         .assert()
@@ -94,7 +94,7 @@ fn config_error_exits_2() {
 
 #[test]
 fn config_errors_are_all_printed() {
-    let p = project("task a { option o bool; run \"true\" }\ntask b { nope }");
+    let p = project("task a { opt o bool; run \"true\" }\ntask b { nope }");
     rask(p.path()).arg("a").assert().code(2).stderr(
         predicate::str::contains("unknown type `bool`")
             .and(predicate::str::contains("unknown node `nope` in task")),

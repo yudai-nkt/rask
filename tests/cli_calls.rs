@@ -91,7 +91,7 @@ task c { call a; run #"printf %s "${A-unset}""# }"##,
 
 #[test]
 fn callee_uses_its_own_defaults() {
-    let kdl = r#"task a { option m string default="d"; run "echo" { pos (var)m } }
+    let kdl = r#"task a { opt m string default="d"; run "echo" { pos (var)m } }
 task c { call a }
 task c2 { call a m="x" }"#;
     assert_eq!(stdout_of(kdl, &["c"]), "d\n");

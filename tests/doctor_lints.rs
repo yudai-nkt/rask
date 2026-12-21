@@ -15,7 +15,7 @@ fn codes(d: &[Diagnostic]) -> Vec<&'static str> {
 
 #[test]
 fn unused_option_is_warned() {
-    let d = lint_src("task t { option o string default=#null; run \"x\" }");
+    let d = lint_src("task t { opt o string default=#null; run \"x\" }");
     assert_eq!(codes(&d), ["rask::unused_input"]);
     assert_eq!(d[0].severity, Severity::Warning);
     assert_eq!(d[0].label, "never used");
@@ -37,9 +37,9 @@ fn unused_flag_help_omits_var() {
 
 #[test]
 fn unused_option_help_offers_only_var() {
-    // `if=`/`unless=` must name a flag, so they are no way to use an option or arg.
+    // `if=`/`unless=` must name a flag, so they are no way to use an opt or pos.
     let d =
-        lint_src("task t { option o string default=#null; arg a string default=#null; run \"x\" }");
+        lint_src("task t { opt o string default=#null; pos a string default=#null; run \"x\" }");
     let helps: Vec<_> = d.iter().map(|d| d.help.as_deref()).collect();
     assert_eq!(
         helps,
@@ -52,7 +52,7 @@ fn unused_option_help_offers_only_var() {
 
 #[test]
 fn var_in_env_counts_as_use() {
-    assert!(lint_src("task t { option o string; env O (var)o; run \"x\" }").is_empty());
+    assert!(lint_src("task t { opt o string; env O (var)o; run \"x\" }").is_empty());
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn task_in_group_named_help_is_not_shadowed() {
 
 #[test]
 fn hook_call_missing_required_is_error() {
-    let src = "task t { arg p string; run \"x\" { pos (var)p } }\nhook pre-commit { call t }";
+    let src = "task t { pos p string; run \"x\" { pos (var)p } }\nhook pre-commit { call t }";
     let d = lint_src(src);
     assert_eq!(codes(&d), ["rask::call_value"]);
     assert_eq!(d[0].severity, Severity::Error);
@@ -93,7 +93,7 @@ fn hook_call_missing_required_is_error() {
 #[test]
 fn hook_call_value_outside_choices_is_error() {
     let d = lint_src(
-        "task t { option m string { choices a b }; run \"x\" { opt \"-m\" (var)m } }\nhook pre-commit { call t m=\"c\" }",
+        "task t { opt m string { choices a b }; run \"x\" { opt \"-m\" (var)m } }\nhook pre-commit { call t m=\"c\" }",
     );
     assert_eq!(codes(&d), ["rask::call_value"]);
 }
@@ -113,7 +113,7 @@ fn spec_example_warns_only_about_mode() {
     let d = lint_src(common::SPEC_EXAMPLE);
     assert_eq!(codes(&d), ["rask::unused_input"]);
     let span = d[0].span.unwrap();
-    assert!(common::SPEC_EXAMPLE[span.offset()..].starts_with("option mode"));
+    assert!(common::SPEC_EXAMPLE[span.offset()..].starts_with("opt mode"));
 }
 
 #[test]

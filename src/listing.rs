@@ -34,9 +34,9 @@ fn input(input: &Input) -> Value {
         });
     };
     let (kind, cli) = match input.kind {
-        InputKind::Option => ("option", format!("--{name} <{name}>")),
-        _ if spec.variadic => ("arg", format!("<{name}>...")),
-        _ => ("arg", format!("<{name}>")),
+        InputKind::Opt => ("opt", format!("--{name} <{name}>")),
+        _ if spec.variadic => ("pos", format!("<{name}>...")),
+        _ => ("pos", format!("<{name}>")),
     };
     let default = match &spec.default {
         DefaultValue::Value(v) if spec.variadic => json!([v]),

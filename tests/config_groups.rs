@@ -66,7 +66,7 @@ fn hook_calls_group_task_with_props() {
             "{FMT}hook pre-commit {{ call fmt.rust nope=#true }}"
         ))
         .message
-        .contains("task `fmt.rust` has no flag or option `nope`")
+        .contains("task `fmt.rust` has no flag or opt `nope`")
     );
 }
 

@@ -37,7 +37,7 @@ fn rejects_undeclared_var() {
     assert!(
         err("task a { run \"x\" { pos (var)nope } }")
             .message
-            .contains("`(var)nope` does not refer to a declared option or arg")
+            .contains("`(var)nope` does not refer to a declared opt or pos")
     );
 }
 #[test]
@@ -51,7 +51,7 @@ fn rejects_var_on_flag() {
 #[test]
 fn rejects_if_on_non_flag() {
     assert!(
-        err("task a { option c string; run \"x\" { opt \"--c\" if=c } }")
+        err("task a { opt c string; run \"x\" { opt \"--c\" if=c } }")
             .message
             .contains("`if=c` must name a flag")
     );
@@ -59,7 +59,7 @@ fn rejects_if_on_non_flag() {
 #[test]
 fn rejects_unknown_annotation() {
     assert!(
-        err("task a { option c string; run \"x\" { opt (val)c } }")
+        err("task a { opt c string; run \"x\" { opt (val)c } }")
             .message
             .contains("unknown annotation `(val)`; expected `(var)`")
     );
@@ -84,7 +84,7 @@ fn parses_unless_on_piece() {
 
 #[test]
 fn rejects_unless_naming_non_flag_on_piece() {
-    let m = err("task a { option o string; run \"x\" { opt \"-w\" unless=o } }").message;
+    let m = err("task a { opt o string; run \"x\" { opt \"-w\" unless=o } }").message;
     assert!(m.contains("`unless=o` must name a flag"), "{m}");
 }
 

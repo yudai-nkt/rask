@@ -81,7 +81,7 @@ mod env {
         let c = parse_str(
             r#"task t {
   flag ci
-  option level string default=#null
+  opt level string default=#null
   env A "x"
   env B (var)level
   env C "1" if=ci
@@ -167,7 +167,7 @@ mod calls {
         );
         assert_eq!(
             label(
-                "task t { flag w; option n int; arg p string; run \"x\" }\ntask c { call t \"a b\" n=3 w=#false }"
+                "task t { flag w; opt n int; pos p string; run \"x\" }\ntask c { call t \"a b\" n=3 w=#false }"
             ),
             "t 'a b' --n 3"
         );
@@ -230,7 +230,7 @@ fn unless_includes_piece_only_when_flag_is_off() {
 
 #[test]
 fn unless_piece_with_null_var_is_dropped() {
-    let src = "task t { flag f; option o string default=#null; run \"x\" { pos (var)o unless=f } }";
+    let src = "task t { flag f; opt o string default=#null; run \"x\" { pos (var)o unless=f } }";
     assert_eq!(render_src(src, &[]), ["x"]);
     assert_eq!(render_src(src, &["--o", "v"]), ["x v"]);
     assert_eq!(render_src(src, &["--o", "v", "--f"]), ["x"]);

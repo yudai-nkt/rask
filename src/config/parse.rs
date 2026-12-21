@@ -555,10 +555,10 @@ impl Cx {
                     return Err(self
                         .err(
                             "rask::invalid_value",
-                            "arg values must be strings or ints",
+                            "pos values must be strings or ints",
                             entry.span(),
                         )
-                        .label("a boolean arg value"));
+                        .label("a boolean pos value"));
                 }
             }
         }
@@ -570,7 +570,7 @@ impl Cx {
         })
     }
 
-    /// A call's properties must name the task's flags (with booleans) or options (with values).
+    /// A call's properties must name the task's flags (with booleans) or opts (with values).
     fn check_props(&self, task: &Task, entry: &TaskCall, child: &KdlNode) -> Result<()> {
         for (key, value) in &entry.props {
             let span = child
@@ -590,12 +590,12 @@ impl Cx {
                             .label(NOT_BOOL));
                     }
                 }
-                Some(InputKind::Option) => {
+                Some(InputKind::Opt) => {
                     if matches!(value, CallValue::Bool(_)) {
                         return Err(self
                             .err(
                                 "rask::call_value",
-                                format!("option `{key}` takes a string or int"),
+                                format!("opt `{key}` takes a string or int"),
                                 span,
                             )
                             .label(NOT_STRING_OR_INT));
@@ -605,10 +605,10 @@ impl Cx {
                     return Err(self
                         .err(
                             "rask::unknown_input",
-                            format!("task `{}` has no flag or option `{key}`", task.full_name()),
+                            format!("task `{}` has no flag or opt `{key}`", task.full_name()),
                             span,
                         )
-                        .label(format!("not a flag or option of `{}`", task.full_name())));
+                        .label(format!("not a flag or opt of `{}`", task.full_name())));
                 }
             }
         }
@@ -744,12 +744,12 @@ impl Cx {
         let mut mistyped = false;
         for child in children(node) {
             let result = match child.name().value() {
-                "flag" | "option" | "arg" => {
+                "flag" | "opt" | "pos" => {
                     let result = self.input(child).and_then(|input| {
                         self.unique(&inputs, &input.name, child, || {
                             format!("`{}` is declared more than once", input.name)
                         })?;
-                        if input.kind == InputKind::Arg {
+                        if input.kind == InputKind::Pos {
                             self.check_arg_order(&task, &input, child)?;
                         }
                         Ok(input)
@@ -805,7 +805,7 @@ impl Cx {
                     .err(
                         "rask::unknown_node",
                         format!(
-                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
+                            "unknown node `{other}` in task; expected `flag`, `opt`, `pos`, `env`, `run` or `call`"
                         ),
                         child.span(),
                     )
@@ -860,7 +860,7 @@ impl Cx {
     }
 
     fn check_arg_order(&self, task: &Task, input: &Input, node: &KdlNode) -> Result<()> {
-        let Some(prev) = task.inputs.iter().rev().find(|i| i.kind == InputKind::Arg) else {
+        let Some(prev) = task.inputs.iter().rev().find(|i| i.kind == InputKind::Pos) else {
             return Ok(());
         };
         let prev_spec = prev.spec.as_ref().expect("args have a spec");
@@ -868,10 +868,10 @@ impl Cx {
             return Err(self
                 .err(
                     "rask::arg_order",
-                    format!("variadic arg `{}` must be the last arg", prev.name),
+                    format!("variadic pos `{}` must be the last pos", prev.name),
                     node.span(),
                 )
-                .label(format!("arg after variadic `{}`", prev.name)));
+                .label(format!("pos after variadic `{}`", prev.name)));
         }
         let required = input
             .spec
@@ -882,12 +882,12 @@ impl Cx {
                 .err(
                     "rask::arg_order",
                     format!(
-                        "required arg `{}` cannot follow optional arg `{}`",
+                        "required pos `{}` cannot follow optional pos `{}`",
                         input.name, prev.name
                     ),
                     node.span(),
                 )
-                .label(format!("required arg after optional `{}`", prev.name)));
+                .label(format!("required pos after optional `{}`", prev.name)));
         }
         Ok(())
     }
@@ -895,8 +895,8 @@ impl Cx {
     fn input(&self, node: &KdlNode) -> Result<Input> {
         let kind = match node.name().value() {
             "flag" => InputKind::Flag,
-            "option" => InputKind::Option,
-            _ => InputKind::Arg,
+            "opt" => InputKind::Opt,
+            _ => InputKind::Pos,
         };
         let name = self.name_arg(node)?;
         let args: Vec<&KdlEntry> = node
@@ -915,7 +915,7 @@ impl Cx {
             let allowed = match key.value() {
                 "desc" => true,
                 "default" => kind != InputKind::Flag,
-                "variadic" => kind == InputKind::Arg,
+                "variadic" => kind == InputKind::Pos,
                 _ => false,
             };
             if !allowed {
@@ -925,8 +925,8 @@ impl Cx {
                         "a default on a flag",
                     ),
                     (_, "variadic") => (
-                        "`variadic` is only allowed on `arg`".to_string(),
-                        "only allowed on `arg`",
+                        "`variadic` is only allowed on `pos`".to_string(),
+                        "only allowed on `pos`",
                     ),
                     (_, other) => (format!("unknown property `{other}`"), UNKNOWN_PROPERTY),
                 };
@@ -1203,8 +1203,8 @@ impl Cx {
         Ok(Piece { kind, values, cond })
     }
 
-    /// In `node`'s entries, `(var)` must name an option or arg, and `if=`/`unless=` must name a
-    /// flag, of this task. In `env` (`single`), the option or arg must also not be variadic.
+    /// In `node`'s entries, `(var)` must name an opt or pos input, and `if=`/`unless=` must name a
+    /// flag, of this task. In `env` (`single`), the input must also not be variadic.
     /// Names in `broken` are inputs that failed to parse, so references to them are skipped.
     fn check_references(
         &self,
@@ -1238,7 +1238,7 @@ impl Cx {
                         return Err(self
                             .err(
                                 "rask::unknown_input",
-                                format!("`(var){name}` does not refer to a declared option or arg"),
+                                format!("`(var){name}` does not refer to a declared opt or pos"),
                                 entry.span(),
                             )
                             .label("not declared in this task"));
@@ -1250,7 +1250,7 @@ impl Cx {
                                 format!("flag `{name}` cannot be used as a value; use `if={name}` or `unless={name}`"),
                                 entry.span(),
                             )
-                            .label("a flag, not an option or arg"));
+                            .label("a flag, not an opt or pos"));
                     }
                     Some(i) if single && i.spec.as_ref().is_some_and(|s| s.variadic) => {
                         return Err(self
@@ -1259,7 +1259,7 @@ impl Cx {
                                 format!("variadic `{name}` cannot be used in `env`"),
                                 entry.span(),
                             )
-                            .label("a variadic arg"));
+                            .label("a variadic pos"));
                     }
                     Some(_) => {}
                 }

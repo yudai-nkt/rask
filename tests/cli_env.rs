@@ -79,7 +79,7 @@ fn stdout_of(dir: &std::path::Path, args: &[&str], env: &[(&str, &str)]) -> Stri
 #[test]
 fn sets_literal_and_var() {
     let p = project(
-        "task t {\n option level string default=\"info\"\n env A \"x\"\n env B (var)level\n run #\"printf '%s %s' \"$A\" \"$B\"\"#\n}",
+        "task t {\n opt level string default=\"info\"\n env A \"x\"\n env B (var)level\n run #\"printf '%s %s' \"$A\" \"$B\"\"#\n}",
     );
     assert_eq!(stdout_of(p.path(), &["t"], &[]), "x info");
     assert_eq!(

@@ -114,7 +114,7 @@ pub struct EnvVar {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnvValue {
     Literal(String),
-    /// `(var)<name>`: a reference to an option or arg.
+    /// `(var)<name>`: a reference to an opt or pos input.
     Var(String),
     /// `(cmd)"<command>"`: the command's standard output.
     Cmd(String),
@@ -159,8 +159,8 @@ impl Task {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
     Flag,
-    Option,
-    Arg,
+    Opt,
+    Pos,
 }
 
 #[derive(Debug, Clone)]
@@ -170,7 +170,7 @@ pub struct Input {
     pub desc: Option<String>,
     /// `None` if and only if `kind` is [`InputKind::Flag`].
     pub spec: Option<ValueSpec>,
-    /// The `flag`, `option` or `arg` node.
+    /// The `flag`, `opt` or `pos` node.
     pub span: SourceSpan,
 }
 
@@ -219,7 +219,7 @@ pub enum PieceKind {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PieceValue {
     Literal(String),
-    /// `(var)<name>`: a reference to an option or arg.
+    /// `(var)<name>`: a reference to an opt or pos input.
     Var(String),
 }
 

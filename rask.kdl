@@ -32,7 +32,7 @@ group lint desc="run linters" {
 }
 
 task test desc="run tests" {
-  arg filter string default=#null desc="only run tests whose name contains this"
+  pos filter string default=#null desc="only run tests whose name contains this"
 
   run "cargo test --locked" {
     pos (var)filter
@@ -71,7 +71,7 @@ hook pre-commit parallel=#true {
 }
 
 task dist desc="build a release archive for a target into dist/" {
-  arg target string desc="Rust target triple"
+  pos target string desc="Rust target triple"
 
   run "scripts/dist.sh" {
     pos (var)target
@@ -79,7 +79,7 @@ task dist desc="build a release archive for a target into dist/" {
 }
 
 task check-version desc="check a release tag against Cargo.toml" {
-  arg tag string desc="tag, e.g. v0.1.0"
+  pos tag string desc="tag, e.g. v0.1.0"
 
   run "scripts/check-version.sh" {
     pos (var)tag
@@ -92,7 +92,7 @@ group docs desc="documentation site" {
   }
 
   task build desc="build the site into website/public" {
-    option base-url string default=#null desc="override the site's base URL"
+    opt base-url string default=#null desc="override the site's base URL"
 
     run "hugo build --source website --minify --cleanDestinationDir" {
       opt "--baseURL" (var)base-url
