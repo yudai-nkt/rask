@@ -49,6 +49,8 @@ fn undeclared_var_links_to_run_page() {
 fn kdl_syntax_error_is_a_diagnostic() {
     let d = first_err("task a {");
     assert_eq!(d.code, "rask::syntax");
+    assert_ne!(d.label, "here");
+    assert!(!d.label.is_empty());
     assert_eq!(
         d.url.as_deref(),
         Some("https://yudai-nkt.github.io/rask/config/")
@@ -123,5 +125,23 @@ fn other_duplicates_point_at_the_first_definition() {
         assert_eq!(d.code, "rask::duplicate", "{src}");
         assert_eq!(d.related[0].0.offset(), first, "{src}");
         assert_eq!(d.label, "defined again here", "{src}");
+    }
+}
+
+#[test]
+fn repeated_condition_points_at_the_first_one() {
+    for (src, first) in [
+        ("task a { flag f; run \"x\" { pos \"p\" if=f if=f } }", 35),
+        (
+            "task a { flag f; env A \"1\" unless=f unless=f; run \"x\" }",
+            27,
+        ),
+    ] {
+        let d = first_err(src);
+        assert_eq!(d.code, "rask::duplicate", "{src}");
+        assert_eq!(d.label, "given again here", "{src}");
+        assert_eq!(d.related.len(), 1, "{src}");
+        assert_eq!(d.related[0].0.offset(), first, "{src}");
+        assert_eq!(d.related[0].1, "first defined here", "{src}");
     }
 }

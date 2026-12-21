@@ -31,28 +31,9 @@ pub fn parse_str(source: &str, file_name: &str) -> std::result::Result<Config, V
     let cx = Cx {
         src: NamedSource::new(file_name, source.to_string()),
     };
-    let doc: KdlDocument = source.parse().map_err(|e: kdl::KdlError| {
-        let first = e.diagnostics.first();
-        let mut d = Diagnostic {
-            severity: Severity::Error,
-            code: "rask::syntax",
-            message: first
-                .and_then(|d| d.message.clone())
-                .unwrap_or_else(|| "invalid KDL".to_string()),
-            span: first.map(|d| d.span),
-            label: first
-                .and_then(|d| d.label.clone())
-                .unwrap_or_else(|| "here".to_string()),
-            related: Vec::new(),
-            help: first.and_then(|d| d.help.clone()),
-            url: Some(Page::Overview.url()),
-            src: Some(cx.src.clone()),
-        };
-        if d.span.is_none() {
-            d.label.clear();
-        }
-        vec![d]
-    })?;
+    let doc: KdlDocument = source
+        .parse()
+        .map_err(|e: kdl::KdlError| vec![cx.syntax_error(&e)])?;
     cx.document(&doc).map_err(|e| vec![e])
 }
 
@@ -61,6 +42,26 @@ struct Cx {
 }
 
 impl Cx {
+    /// A KDL syntax error, with kdl's own message, label and help where it gives them.
+    fn syntax_error(&self, e: &kdl::KdlError) -> Diagnostic {
+        let first = e.diagnostics.first();
+        Diagnostic {
+            severity: Severity::Error,
+            code: "rask::syntax",
+            message: first
+                .and_then(|d| d.message.clone())
+                .unwrap_or_else(|| "invalid KDL".to_string()),
+            span: first.map(|d| d.span),
+            label: first
+                .and_then(|d| d.label.clone())
+                .unwrap_or_else(|| "invalid KDL".to_string()),
+            related: Vec::new(),
+            help: first.and_then(|d| d.help.clone()),
+            url: Some(Page::Overview.url()),
+            src: Some(self.src.clone()),
+        }
+    }
+
     fn err(
         &self,
         page: Page,
@@ -1091,12 +1092,15 @@ impl Cx {
                         node.span(),
                     )
                     .label(UNKNOWN_NODE);
-                e.help = match other {
-                    "option" | "flag" => Some("did you mean `opt`?".to_string()),
-                    "arg" | "positional" => Some("did you mean `pos`?".to_string()),
-                    "env" => Some("put `env` in the task, before `run`".to_string()),
+                let help = match other {
+                    "option" | "flag" => Some("did you mean `opt`?"),
+                    "arg" | "positional" => Some("did you mean `pos`?"),
+                    "env" => Some("put `env` in the task, before `run`"),
                     _ => None,
                 };
+                if let Some(help) = help {
+                    e = e.help(help);
+                }
                 return Err(e);
             }
         };
@@ -1156,7 +1160,11 @@ impl Cx {
                 )
                 .label("no values"));
         }
-        Ok(Piece { kind, values, cond })
+        Ok(Piece {
+            kind,
+            values,
+            cond: cond.map(|(c, _)| c),
+        })
     }
 
     /// In `node`'s entries, `(var)` must name an option or arg, and `if=`/`unless=` must name a
@@ -1216,24 +1224,35 @@ impl Cx {
         Ok(())
     }
 
-    /// Reads an `if=` or `unless=` entry into `cond`; a node takes at most one of them.
-    fn cond(&self, entry: &KdlEntry, cond: &mut Option<Cond>, page: Page) -> Result<()> {
+    /// Reads an `if=` or `unless=` entry into `cond`, with the entry's span; a node takes at
+    /// most one of them.
+    fn cond(
+        &self,
+        entry: &KdlEntry,
+        cond: &mut Option<(Cond, SourceSpan)>,
+        page: Page,
+    ) -> Result<()> {
         let key = entry.name().map_or("if", |n| n.value());
-        if let Some(existing) = cond {
-            let (code, message, label) = if existing.negated == (key == "unless") {
-                (
+        if let Some((existing, first)) = cond {
+            let e = if existing.negated == (key == "unless") {
+                self.err(
+                    page,
                     "rask::duplicate",
                     format!("`{key}=` is given more than once"),
-                    "given again here",
+                    entry.span(),
                 )
+                .label("given again here")
+                .related(*first, FIRST_DEFINED)
             } else {
-                (
+                self.err(
+                    page,
                     "rask::invalid_value",
-                    "use either `if=` or `unless=`, not both".to_string(),
-                    "a second condition",
+                    "use either `if=` or `unless=`, not both",
+                    entry.span(),
                 )
+                .label("a second condition")
             };
-            return Err(self.err(page, code, message, entry.span()).label(label));
+            return Err(e);
         }
         let flag = entry.value().as_string().ok_or_else(|| {
             self.err(
@@ -1244,10 +1263,13 @@ impl Cx {
             )
             .label("not a flag name")
         })?;
-        *cond = Some(Cond {
-            flag: flag.to_string(),
-            negated: key == "unless",
-        });
+        *cond = Some((
+            Cond {
+                flag: flag.to_string(),
+                negated: key == "unless",
+            },
+            entry.span(),
+        ));
         Ok(())
     }
 
@@ -1371,7 +1393,7 @@ impl Cx {
             name,
             default: is_default,
             value,
-            cond,
+            cond: cond.map(|(c, _)| c),
         })
     }
 
@@ -1469,5 +1491,32 @@ fn ty_article(ty: ValueType) -> &'static str {
     match ty {
         ValueType::String => "a string",
         ValueType::Int => "an int",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn syntax_error_without_kdl_label_gets_a_specific_label() {
+        let cx = Cx {
+            src: NamedSource::new("rask.kdl", "task a {".to_string()),
+        };
+        let input = std::sync::Arc::new("task a {".to_string());
+        let e = kdl::KdlError {
+            input: input.clone(),
+            diagnostics: vec![kdl::KdlDiagnostic {
+                input,
+                span: (7, 1).into(),
+                message: Some("No closing '}' for child block".to_string()),
+                label: None,
+                help: None,
+                severity: miette::Severity::Error,
+            }],
+        };
+        let d = cx.syntax_error(&e);
+        assert_eq!(d.code, "rask::syntax");
+        assert_eq!(d.label, "invalid KDL");
     }
 }
