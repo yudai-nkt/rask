@@ -16,9 +16,9 @@ task fmt desc="format files" {
   pos paths string variadic=#true default="src/" desc="files to format"
 
   run "npx oxfmt" {
-    opt "--overwrite" if=write
-    opt "--config" (var)config
-    pos (var)paths
+    arg "--overwrite" if=write
+    arg "--config" (var)config
+    arg (var)paths
   }
 }
 
@@ -28,9 +28,9 @@ task test desc="run tests" {
   pos filter string default=#null desc="test name filter"
 
   run "cargo test" {
-    opt "--release" if=release
-    pos (var)filter
-    opt "--" "--nocapture" if=nocapture
+    arg "--release" if=release
+    arg (var)filter
+    arg "--" "--nocapture" if=nocapture
   }
 }
 

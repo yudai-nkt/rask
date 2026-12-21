@@ -6,7 +6,7 @@ const PIN: &str = r#"task pin {
   env GITHUB_TOKEN default=(cmd)"gh auth token"
 
   run "pinact run" {
-    opt "--check" "--verify-comment" if=check
+    arg "--check" "--verify-comment" if=check
   }
 }"#;
 

@@ -27,7 +27,7 @@ fn runs_in_config_dir_from_subdirectory() {
 
 #[test]
 fn dry_run_prints_without_executing() {
-    let p = project("task t { flag w; run \"touch marker\" { opt \"--w\" if=w } }");
+    let p = project("task t { flag w; run \"touch marker\" { arg \"--w\" if=w } }");
     rask(p.path())
         .args(["--dry-run", "t", "--w"])
         .assert()

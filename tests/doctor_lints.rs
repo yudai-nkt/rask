@@ -23,7 +23,7 @@ fn unused_option_is_warned() {
 
 #[test]
 fn flag_used_by_unless_is_not_warned() {
-    assert!(lint_src("task t { flag f; run \"x\" { opt \"-y\" unless=f } }").is_empty());
+    assert!(lint_src("task t { flag f; run \"x\" { arg \"-y\" unless=f } }").is_empty());
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn task_in_group_named_help_is_not_shadowed() {
 
 #[test]
 fn hook_call_missing_required_is_error() {
-    let src = "task t { pos p string; run \"x\" { pos (var)p } }\nhook pre-commit { call t }";
+    let src = "task t { pos p string; run \"x\" { arg (var)p } }\nhook pre-commit { call t }";
     let d = lint_src(src);
     assert_eq!(codes(&d), ["rask::call_value"]);
     assert_eq!(d[0].severity, Severity::Error);
@@ -93,7 +93,7 @@ fn hook_call_missing_required_is_error() {
 #[test]
 fn hook_call_value_outside_choices_is_error() {
     let d = lint_src(
-        "task t { opt m string { choices a b }; run \"x\" { opt \"-m\" (var)m } }\nhook pre-commit { call t m=\"c\" }",
+        "task t { opt m string { choices a b }; run \"x\" { arg \"-m\" (var)m } }\nhook pre-commit { call t m=\"c\" }",
     );
     assert_eq!(codes(&d), ["rask::call_value"]);
 }

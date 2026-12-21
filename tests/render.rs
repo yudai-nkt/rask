@@ -223,14 +223,14 @@ fn render_src(src: &str, args: &[&str]) -> Vec<String> {
 
 #[test]
 fn unless_includes_piece_only_when_flag_is_off() {
-    let src = "task sh { flag check; run \"shfmt\" { opt \"-d\" if=check; opt \"-w\" unless=check; pos \"scripts\" } }";
+    let src = "task sh { flag check; run \"shfmt\" { arg \"-d\" if=check; arg \"-w\" unless=check; arg \"scripts\" } }";
     assert_eq!(render_src(src, &[]), ["shfmt -w scripts"]);
     assert_eq!(render_src(src, &["--check"]), ["shfmt -d scripts"]);
 }
 
 #[test]
 fn unless_piece_with_null_var_is_dropped() {
-    let src = "task t { flag f; opt o string default=#null; run \"x\" { pos (var)o unless=f } }";
+    let src = "task t { flag f; opt o string default=#null; run \"x\" { arg (var)o unless=f } }";
     assert_eq!(render_src(src, &[]), ["x"]);
     assert_eq!(render_src(src, &["--o", "v"]), ["x v"]);
     assert_eq!(render_src(src, &["--o", "v", "--f"]), ["x"]);

@@ -26,7 +26,7 @@ fn force_task_runs_task() {
 
 #[test]
 fn force_task_passes_following_args_to_task() {
-    let p = git_project("task hook { pos x string; run \"echo\" { pos (var)x } }");
+    let p = git_project("task hook { pos x string; run \"echo\" { arg (var)x } }");
     rask(p.path())
         .args(["--task", "hook", "install"])
         .assert()

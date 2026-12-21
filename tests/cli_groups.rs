@@ -3,7 +3,7 @@ use common::{git_project, project, rask};
 use predicates::prelude::*;
 
 const KDL: &str = r#"group fmt desc="formatters" {
-  task rust desc="format Rust" { flag check; run "echo rust" { opt "--check" if=check } }
+  task rust desc="format Rust" { flag check; run "echo rust" { arg "--check" if=check } }
   task sh { run "echo sh" }
 }
 task check { call fmt.rust check=#true }

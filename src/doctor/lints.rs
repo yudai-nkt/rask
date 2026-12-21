@@ -69,7 +69,7 @@ pub fn lint(analysis: &Analysis) -> Vec<Diagnostic> {
     out
 }
 
-/// Whether an `opt`, `pos` or `env` of `task` refers to `input`, by `(var)` or `if=`/`unless=`.
+/// Whether an `arg` or `env` of `task` refers to `input`, by `(var)` or `if=`/`unless=`.
 fn is_used(task: &Task, input: &Input) -> bool {
     let name = input.name.as_str();
     let cond = |c: &Option<Cond>| c.as_ref().is_some_and(|c| c.flag == name);

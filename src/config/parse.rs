@@ -14,7 +14,7 @@ use crate::invocation;
 
 use super::{
     Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, Group, Hook, Input,
-    InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
+    InputKind, Piece, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -1135,19 +1135,16 @@ impl Cx {
     }
 
     fn piece(&self, node: &KdlNode) -> Result<Piece> {
-        let kind = match node.name().value() {
-            "opt" => PieceKind::Opt,
-            "pos" => PieceKind::Pos,
-            other => {
-                return Err(self
-                    .err(
-                        "rask::unknown_node",
-                        format!("unknown node `{other}` in `run`; expected `opt` or `pos`"),
-                        node.span(),
-                    )
-                    .label(UNKNOWN_NODE));
-            }
-        };
+        let name = node.name().value();
+        if name != "arg" {
+            return Err(self
+                .err(
+                    "rask::unknown_node",
+                    format!("unknown node `{name}` in `run`; expected `arg`"),
+                    node.span(),
+                )
+                .label(UNKNOWN_NODE));
+        }
         let mut values = Vec::new();
         let mut cond = None;
         for entry in node.entries() {
@@ -1200,7 +1197,7 @@ impl Cx {
                 )
                 .label("no values"));
         }
-        Ok(Piece { kind, values, cond })
+        Ok(Piece { values, cond })
     }
 
     /// In `node`'s entries, `(var)` must name an opt or pos input, and `if=`/`unless=` must name a

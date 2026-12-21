@@ -9,7 +9,7 @@ fn ok(src: &str) -> rask::config::Config {
 }
 
 const FMT: &str = r#"group fmt desc="formatters" {
-  task rust desc="format Rust" { flag check; run "cargo fmt" { opt "--check" if=check } }
+  task rust desc="format Rust" { flag check; run "cargo fmt" { arg "--check" if=check } }
   task sh { run "shfmt" }
 }
 "#;

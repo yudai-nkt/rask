@@ -49,7 +49,7 @@ fn runs_when_staged_file_matches() {
 #[test]
 fn passes_hook_inputs_to_task() {
     let p = git_project(
-        "task f { flag w; pos path string; run \"echo f\" { opt \"--w\" if=w; pos (var)path } }\nhook pre-push { call f \"src\" w=#true }",
+        "task f { flag w; pos path string; run \"echo f\" { arg \"--w\" if=w; arg (var)path } }\nhook pre-push { call f \"src\" w=#true }",
     );
     rask(p.path())
         .args(["hook", "run", "pre-push"])
