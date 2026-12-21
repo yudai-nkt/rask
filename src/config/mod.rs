@@ -4,9 +4,11 @@ mod parse;
 
 use std::path::{Path, PathBuf};
 
+use miette::NamedSource;
+
 use crate::diagnostic::{Diagnostic, Page, Severity};
 
-pub use parse::parse_str;
+pub use parse::analyze;
 
 pub const FILE_NAME: &str = "rask.kdl";
 
@@ -248,20 +250,50 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Reads and parses a config file.
+/// What [`analyze`] found in a config file.
+pub struct Analysis {
+    /// The tasks, groups and hooks without errors (and calling only such tasks); `None` when
+    /// the file is not valid KDL.
+    pub config: Option<Config>,
+    /// Every error, in source order.
+    pub diagnostics: Vec<Diagnostic>,
+    pub src: NamedSource<String>,
+}
+
+impl Analysis {
+    /// The config, if nothing was wrong; otherwise every error.
+    fn into_result(self) -> Result<Config, Vec<Diagnostic>> {
+        match self.config {
+            Some(config) if self.diagnostics.is_empty() => Ok(config),
+            _ => Err(self.diagnostics),
+        }
+    }
+}
+
+/// Parses `source` (named `file_name` in diagnostics), failing with every error in it.
+pub fn parse_str(source: &str, file_name: &str) -> Result<Config, Vec<Diagnostic>> {
+    analyze(source, file_name).into_result()
+}
+
+/// Reads and parses a config file, failing with every error in it.
 pub fn load(path: &Path) -> Result<Config, Vec<Diagnostic>> {
-    let source = std::fs::read_to_string(path).map_err(|e| {
-        vec![Diagnostic {
-            severity: Severity::Error,
-            code: "rask::io",
-            message: format!("cannot read {}: {e}", path.display()),
-            span: None,
-            label: String::new(),
-            related: Vec::new(),
-            help: None,
-            url: Some(Page::Overview.url()),
-            src: None,
-        }]
+    load_analysis(path).map_err(|e| vec![e])?.into_result()
+}
+
+/// Reads and analyzes a config file; fails only when it cannot be read.
+// `Diagnostic` carries its source for miette; this error path is taken once per run.
+#[allow(clippy::result_large_err)]
+pub fn load_analysis(path: &Path) -> Result<Analysis, Diagnostic> {
+    let source = std::fs::read_to_string(path).map_err(|e| Diagnostic {
+        severity: Severity::Error,
+        code: "rask::io",
+        message: format!("cannot read {}: {e}", path.display()),
+        span: None,
+        label: String::new(),
+        related: Vec::new(),
+        help: None,
+        url: Some(Page::Overview.url()),
+        src: None,
     })?;
-    parse_str(&source, &path.display().to_string())
+    Ok(analyze(&source, &path.display().to_string()))
 }

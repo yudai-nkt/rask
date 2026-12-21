@@ -93,6 +93,15 @@ fn config_error_exits_2() {
 }
 
 #[test]
+fn config_errors_are_all_printed() {
+    let p = project("task a { option o bool; run \"true\" }\ntask b { nope }");
+    rask(p.path()).arg("a").assert().code(2).stderr(
+        predicate::str::contains("unknown type `bool`")
+            .and(predicate::str::contains("unknown node `nope` in task")),
+    );
+}
+
+#[test]
 fn missing_config_exits_2() {
     let d = tempfile::tempdir().unwrap();
     rask(d.path())

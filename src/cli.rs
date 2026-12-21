@@ -89,7 +89,10 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         Ok(config) => config,
         Err(diags) => {
             let color = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
-            for d in &diags {
+            for (i, d) in diags.iter().enumerate() {
+                if i > 0 {
+                    eprintln!();
+                }
                 eprint!("{}", diagnostic::render(d, color));
             }
             return 2;

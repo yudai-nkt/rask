@@ -1,18 +1,20 @@
 //! KDL document → [`Config`], with every validation rask applies to `rask.kdl`.
 
-// `Diagnostic` carries the whole source for miette; it is built once per failed load, so its
+// `Diagnostic` carries the whole source for miette; it is built once per error found, so its
 // size on the error path does not matter.
 #![allow(clippy::result_large_err)]
+
+use std::cell::RefCell;
 
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
-use crate::diagnostic::{Diagnostic, Page, Severity};
+use crate::diagnostic::{self, Diagnostic, Page, Severity};
 use crate::invocation;
 
 use super::{
-    CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, Group, Hook, Input, InputKind, Piece,
-    PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
+    Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, Group, Hook, Input,
+    InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -27,39 +29,111 @@ const UNKNOWN_PROPERTY: &str = "unknown property";
 const UNKNOWN_ANNOTATION: &str = "unknown annotation";
 const NO_SUCH_TASK: &str = "no such task";
 
-pub fn parse_str(source: &str, file_name: &str) -> std::result::Result<Config, Vec<Diagnostic>> {
+/// Every problem in `source`, and the model of the parts without problems (`None` only when the
+/// KDL itself does not parse).
+pub fn analyze(source: &str, file_name: &str) -> Analysis {
     let cx = Cx {
         src: NamedSource::new(file_name, source.to_string()),
+        errors: RefCell::new(Vec::new()),
     };
-    let doc: KdlDocument = source
-        .parse()
-        .map_err(|e: kdl::KdlError| vec![cx.syntax_error(&e)])?;
-    cx.document(&doc).map_err(|e| vec![e])
+    let config = match source.parse::<KdlDocument>() {
+        Ok(doc) => Some(cx.document(&doc)),
+        Err(e) => {
+            for d in cx.syntax_errors(&e) {
+                cx.report(d);
+            }
+            None
+        }
+    };
+    let mut diagnostics = cx.errors.into_inner();
+    diagnostic::sort(&mut diagnostics);
+    Analysis {
+        config,
+        diagnostics,
+        src: cx.src,
+    }
 }
 
 struct Cx {
     src: NamedSource<String>,
+    /// Errors found so far; each node is checked on its own, so one error does not stop others.
+    errors: RefCell<Vec<Diagnostic>>,
+}
+
+/// A task as parsed, before calls are resolved and checked.
+struct ParsedTask<'a> {
+    task: Task,
+    node: &'a KdlNode,
+    /// The `call` children, one per call in `task.steps`.
+    calls: Vec<CallSite<'a>>,
+    /// No error in the task or any of its children.
+    ok: bool,
+}
+
+/// A hook as parsed, before calls are resolved and checked.
+struct ParsedHook<'a> {
+    hook: Hook,
+    node: &'a KdlNode,
+    /// The `call` children, one per entry of `hook.tasks`.
+    calls: Vec<CallSite<'a>>,
+    ok: bool,
+}
+
+/// The node a call was parsed from.
+struct CallSite<'a> {
+    node: &'a KdlNode,
+    /// The call's task name was resolved to an existing task's full name.
+    resolved: bool,
+}
+
+impl<'a> CallSite<'a> {
+    fn new(node: &'a KdlNode) -> Self {
+        CallSite {
+            node,
+            resolved: false,
+        }
+    }
+}
+
+/// A group as parsed, with its tasks.
+struct ParsedGroup<'a> {
+    group: Group,
+    members: Vec<ParsedTask<'a>>,
+    /// No error in the group node itself or its non-task children.
+    ok: bool,
 }
 
 impl Cx {
-    /// A KDL syntax error, with kdl's own message, label and help where it gives them.
-    fn syntax_error(&self, e: &kdl::KdlError) -> Diagnostic {
-        let first = e.diagnostics.first();
-        Diagnostic {
+    fn report(&self, d: Diagnostic) {
+        self.errors.borrow_mut().push(d);
+    }
+
+    /// The value, or `None` after reporting the error.
+    fn check<T>(&self, result: Result<T>) -> Option<T> {
+        result.map_err(|e| self.report(e)).ok()
+    }
+
+    /// Every KDL syntax error, with kdl's own message, label and help where it gives them.
+    fn syntax_errors(&self, e: &kdl::KdlError) -> Vec<Diagnostic> {
+        let diagnostic = |d: Option<&kdl::KdlDiagnostic>| Diagnostic {
             severity: Severity::Error,
             code: "rask::syntax",
-            message: first
+            message: d
                 .and_then(|d| d.message.clone())
                 .unwrap_or_else(|| "invalid KDL".to_string()),
-            span: first.map(|d| d.span),
-            label: first
+            span: d.map(|d| d.span),
+            label: d
                 .and_then(|d| d.label.clone())
                 .unwrap_or_else(|| "invalid KDL".to_string()),
             related: Vec::new(),
-            help: first.and_then(|d| d.help.clone()),
+            help: d.and_then(|d| d.help.clone()),
             url: Some(Page::Overview.url()),
             src: Some(self.src.clone()),
+        };
+        if e.diagnostics.is_empty() {
+            return vec![diagnostic(None)];
         }
+        e.diagnostics.iter().map(|d| diagnostic(Some(d))).collect()
     }
 
     fn err(
@@ -82,193 +156,319 @@ impl Cx {
         }
     }
 
-    fn document(&self, doc: &KdlDocument) -> Result<Config> {
-        let mut tasks: Vec<Task> = Vec::new();
-        let mut groups: Vec<Group> = Vec::new();
-        let mut hooks: Vec<Hook> = Vec::new();
-        let mut hook_nodes: Vec<&KdlNode> = Vec::new();
-        let mut task_nodes: Vec<&KdlNode> = Vec::new();
+    /// Checks every node, reporting each error, and returns the tasks, groups and hooks that
+    /// have no error and call only such tasks.
+    fn document(&self, doc: &KdlDocument) -> Config {
+        let mut tasks: Vec<ParsedTask> = Vec::new();
+        // Each with whether it is free of errors.
+        let mut groups: Vec<(Group, bool)> = Vec::new();
+        let mut hooks: Vec<ParsedHook> = Vec::new();
         // Names of top-level tasks and groups, which share one namespace, with their nodes.
         let mut top_level: Vec<(String, &KdlNode)> = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
-                    let task = self.task(node, None)?;
-                    if let Some((_, first)) = top_level.iter().find(|(n, _)| *n == task.name) {
-                        let message = if groups.iter().any(|g| g.name == task.name) {
-                            format!("`{}` is defined more than once", task.name)
+                    let Some(task) = self.task(node, None) else {
+                        continue;
+                    };
+                    let name = &task.task.name;
+                    if let Some((_, first)) = top_level.iter().find(|(n, _)| n == name) {
+                        let message = if groups.iter().any(|(g, _)| &g.name == name) {
+                            format!("`{name}` is defined more than once")
                         } else {
-                            format!("task `{}` is defined more than once", task.name)
+                            format!("task `{name}` is defined more than once")
                         };
-                        return Err(self
-                            .err(Page::Task, "rask::duplicate", message, node.span())
-                            .label(DEFINED_AGAIN)
-                            .related(first.span(), FIRST_DEFINED));
+                        self.report(
+                            self.err(Page::Task, "rask::duplicate", message, node.span())
+                                .label(DEFINED_AGAIN)
+                                .related(first.span(), FIRST_DEFINED),
+                        );
+                        continue;
                     }
-                    top_level.push((task.name.clone(), node));
-                    task_nodes.push(node);
+                    top_level.push((name.clone(), node));
                     tasks.push(task);
                 }
                 "group" => {
-                    let (group, members) = self.group(node)?;
-                    if let Some((_, first)) = top_level.iter().find(|(n, _)| *n == group.name) {
-                        return Err(self
-                            .err(
+                    let Some(group) = self.group(node) else {
+                        continue;
+                    };
+                    let name = &group.group.name;
+                    if let Some((_, first)) = top_level.iter().find(|(n, _)| n == name) {
+                        self.report(
+                            self.err(
                                 Page::Group,
                                 "rask::duplicate",
-                                format!("`{}` is defined more than once", group.name),
+                                format!("`{name}` is defined more than once"),
                                 node.span(),
                             )
                             .label(DEFINED_AGAIN)
-                            .related(first.span(), FIRST_DEFINED));
+                            .related(first.span(), FIRST_DEFINED),
+                        );
+                        continue;
                     }
-                    top_level.push((group.name.clone(), node));
-                    groups.push(group);
-                    for (task, child) in members {
-                        tasks.push(task);
-                        task_nodes.push(child);
+                    top_level.push((name.clone(), node));
+                    // In a group with an error, its tasks count as failed too.
+                    for mut member in group.members {
+                        member.ok &= group.ok;
+                        tasks.push(member);
                     }
+                    groups.push((group.group, group.ok));
                 }
                 "hook" => {
-                    let hook = self.hook(node)?;
-                    if let Some(i) = hooks.iter().position(|h| h.name == hook.name) {
-                        return Err(self
-                            .err(
+                    let Some(hook) = self.hook(node) else {
+                        continue;
+                    };
+                    if let Some(first) = hooks.iter().find(|h| h.hook.name == hook.hook.name) {
+                        self.report(
+                            self.err(
                                 Page::Hook,
                                 "rask::duplicate",
-                                format!("hook `{}` is defined more than once", hook.name),
+                                format!("hook `{}` is defined more than once", hook.hook.name),
                                 node.span(),
                             )
                             .label(DEFINED_AGAIN)
-                            .related(hook_nodes[i].span(), FIRST_DEFINED));
+                            .related(first.node.span(), FIRST_DEFINED),
+                        );
+                        continue;
                     }
                     hooks.push(hook);
-                    hook_nodes.push(node);
                 }
-                other => {
-                    return Err(self
-                        .err(
-                            Page::Overview,
-                            "rask::unknown_node",
-                            format!("unknown node `{other}`; expected `task`, `group` or `hook`"),
-                            node.span(),
-                        )
-                        .label(UNKNOWN_NODE));
-                }
+                other => self.report(
+                    self.err(
+                        Page::Overview,
+                        "rask::unknown_node",
+                        format!("unknown node `{other}`; expected `task`, `group` or `hook`"),
+                        node.span(),
+                    )
+                    .label(UNKNOWN_NODE),
+                ),
             }
         }
-        let mut config = Config {
+        let group_list: Vec<Group> = groups.iter().map(|(g, _)| g.clone()).collect();
+        self.resolve_calls(&mut tasks, &mut hooks, &group_list);
+        // Calls to these tasks are not checked further: what they would be checked against
+        // may be what is broken.
+        let broken: Vec<String> = tasks
+            .iter()
+            .filter(|t| !t.ok)
+            .map(|t| t.task.full_name())
+            .collect();
+        let lookup = Config {
+            tasks: tasks.iter().map(|t| t.task.clone()).collect(),
+            groups: Vec::new(),
+            hooks: Vec::new(),
+        };
+        for hook in &mut hooks {
+            for (call, site) in hook.hook.tasks.iter().zip(&hook.calls) {
+                if !site.resolved || broken.contains(&call.task) {
+                    continue;
+                }
+                let callee = lookup.task(&call.task).expect("resolved");
+                hook.ok &= self
+                    .check(self.check_props(callee, call, site.node))
+                    .is_some();
+            }
+        }
+        for task in &mut tasks {
+            for (call, site) in task.task.calls().zip(&task.calls) {
+                if !site.resolved || broken.contains(&call.task) {
+                    continue;
+                }
+                let callee = lookup.task(&call.task).expect("resolved");
+                task.ok &= self
+                    .check(self.check_call(callee, call, site.node))
+                    .is_some();
+            }
+        }
+        self.check_cycles(&mut tasks, &broken);
+
+        // Keep only what is free of errors, and drop what calls something dropped, until
+        // nothing more is dropped.
+        let mut keep: Vec<bool> = tasks.iter().map(|t| t.ok).collect();
+        loop {
+            let kept = |name: &str| {
+                tasks
+                    .iter()
+                    .zip(&keep)
+                    .any(|(t, k)| *k && t.task.full_name() == name)
+            };
+            let dropped: Vec<usize> = (0..tasks.len())
+                .filter(|&i| keep[i] && !tasks[i].task.calls().all(|c| kept(&c.task)))
+                .collect();
+            if dropped.is_empty() {
+                break;
+            }
+            for i in dropped {
+                keep[i] = false;
+            }
+        }
+        let tasks: Vec<Task> = tasks
+            .into_iter()
+            .zip(keep)
+            .filter(|(_, k)| *k)
+            .map(|(t, _)| t.task)
+            .collect();
+        let groups = groups
+            .into_iter()
+            .filter(|(g, ok)| *ok && tasks.iter().any(|t| t.group.as_ref() == Some(&g.name)))
+            .map(|(g, _)| g)
+            .collect();
+        let hooks = hooks
+            .into_iter()
+            .filter(|h| {
+                h.ok && h
+                    .hook
+                    .tasks
+                    .iter()
+                    .all(|c| tasks.iter().any(|t| t.full_name() == c.task))
+            })
+            .map(|h| h.hook)
+            .collect();
+        Config {
             tasks,
             groups,
             hooks,
-        };
-        self.resolve_calls(&mut config, &task_nodes, &hook_nodes)?;
-        for (hook, node) in config.hooks.iter().zip(hook_nodes) {
-            self.check_hook(&config, hook, node)?;
         }
-        for (task, node) in config.tasks.iter().zip(&task_nodes) {
-            self.check_task_calls(&config, task, node)?;
-        }
-        self.check_cycles(&config, &task_nodes)?;
-        Ok(config)
     }
 
-    /// `group <name> { task ... }`: its tasks, each with the node it was parsed from.
-    fn group<'a>(&self, node: &'a KdlNode) -> Result<(Group, Vec<(Task, &'a KdlNode)>)> {
-        let name = self.name_arg(node, Page::Group)?;
+    /// `group <name> { task ... }`: `None` (after reporting) when its name is not usable.
+    fn group<'a>(&self, node: &'a KdlNode) -> Option<ParsedGroup<'a>> {
+        let name = self.check(self.name_arg(node, Page::Group))?;
         if name.contains('.') {
-            return Err(self
-                .err(
+            self.report(
+                self.err(
                     Page::Group,
                     "rask::invalid_name",
                     "group names cannot contain `.`",
                     node.span(),
                 )
-                .label("name contains `.`"));
+                .label("name contains `.`"),
+            );
+            return None;
         }
+        let desc = self.check(self.desc(node, Page::Group));
         let group = Group {
-            desc: self.desc(node, Page::Group)?,
+            desc: desc.clone().flatten(),
             name,
         };
-        let mut members: Vec<(Task, &KdlNode)> = Vec::new();
+        // A non-task child failed; failed tasks fail only themselves.
+        let mut child_failed = false;
+        let mut members: Vec<ParsedTask> = Vec::new();
+        let mut wrote_task = false;
         for child in children(node) {
             match child.name().value() {
                 "task" => {
-                    let task = self.task(child, Some(&group.name))?;
-                    if let Some((_, first)) = members.iter().find(|(t, _)| t.name == task.name) {
-                        return Err(self
-                            .err(
+                    wrote_task = true;
+                    let Some(task) = self.task(child, Some(&group.name)) else {
+                        continue;
+                    };
+                    if let Some(first) = members.iter().find(|t| t.task.name == task.task.name) {
+                        self.report(
+                            self.err(
                                 Page::Task,
                                 "rask::duplicate",
-                                format!("task `{}` is defined more than once", task.full_name()),
+                                format!(
+                                    "task `{}` is defined more than once",
+                                    task.task.full_name()
+                                ),
                                 child.span(),
                             )
                             .label(DEFINED_AGAIN)
-                            .related(first.span(), FIRST_DEFINED));
+                            .related(first.node.span(), FIRST_DEFINED),
+                        );
+                        continue;
                     }
-                    members.push((task, child));
+                    members.push(task);
                 }
                 "group" => {
-                    return Err(self
-                        .err(
+                    child_failed = true;
+                    self.report(
+                        self.err(
                             Page::Group,
                             "rask::unknown_node",
                             "groups cannot be nested",
                             child.span(),
                         )
-                        .label("group inside a group"));
+                        .label("group inside a group"),
+                    );
                 }
                 other => {
-                    return Err(self
-                        .err(
+                    child_failed = true;
+                    self.report(
+                        self.err(
                             Page::Group,
                             "rask::unknown_node",
                             format!("unknown node `{other}` in group; expected `task`"),
                             child.span(),
                         )
-                        .label(UNKNOWN_NODE));
+                        .label(UNKNOWN_NODE),
+                    );
                 }
             }
         }
-        if members.is_empty() {
-            return Err(self
-                .err(
+        // A failed child may be the `task` meant to be there.
+        if !wrote_task && !child_failed {
+            child_failed = true;
+            self.report(
+                self.err(
                     Page::Group,
                     "rask::missing_value",
                     format!("group `{}` has no tasks", group.name),
                     node.span(),
                 )
-                .label("no `task` in this group"));
+                .label("no `task` in this group"),
+            );
         }
-        Ok((group, members))
+        Some(ParsedGroup {
+            group,
+            members,
+            ok: desc.is_some() && !child_failed,
+        })
     }
 
     /// Rewrites every call's name to the callee's full name, resolved from the caller's group.
-    fn resolve_calls(
-        &self,
-        config: &mut Config,
-        task_nodes: &[&KdlNode],
-        hook_nodes: &[&KdlNode],
-    ) -> Result<()> {
-        let lookup = config.clone();
-        for (hook, node) in config.hooks.iter_mut().zip(hook_nodes) {
-            let caller = format!("hook `{}` refers to", hook.name);
-            for (call, child) in hook.tasks.iter_mut().zip(call_nodes(node)) {
-                call.task = self.resolve(&lookup, None, &caller, call, child)?;
+    /// Every task whose name parsed is a callee, with or without errors.
+    fn resolve_calls(&self, tasks: &mut [ParsedTask], hooks: &mut [ParsedHook], groups: &[Group]) {
+        let lookup = Config {
+            tasks: tasks.iter().map(|t| t.task.clone()).collect(),
+            groups: groups.to_vec(),
+            hooks: Vec::new(),
+        };
+        for hook in hooks {
+            let caller = format!("hook `{}` refers to", hook.hook.name);
+            for (call, site) in hook.hook.tasks.iter_mut().zip(&mut hook.calls) {
+                match self.resolve(&lookup, None, &caller, call, site.node) {
+                    Ok(full) => {
+                        call.task = full;
+                        site.resolved = true;
+                    }
+                    Err(e) => {
+                        self.report(e);
+                        hook.ok = false;
+                    }
+                }
             }
         }
-        for (task, node) in config.tasks.iter_mut().zip(task_nodes) {
-            let caller = format!("task `{}` calls", task.full_name());
-            let group = task.group.clone();
-            let calls = task.steps.iter_mut().filter_map(|s| match s {
+        for task in tasks {
+            let caller = format!("task `{}` calls", task.task.full_name());
+            let group = task.task.group.clone();
+            let calls = task.task.steps.iter_mut().filter_map(|s| match s {
                 Step::Call(call) => Some(call),
                 Step::Run(_) => None,
             });
-            for (call, child) in calls.zip(call_nodes(node)) {
-                call.task = self.resolve(&lookup, group.as_deref(), &caller, call, child)?;
+            for (call, site) in calls.zip(&mut task.calls) {
+                match self.resolve(&lookup, group.as_deref(), &caller, call, site.node) {
+                    Ok(full) => {
+                        call.task = full;
+                        site.resolved = true;
+                    }
+                    Err(e) => {
+                        self.report(e);
+                        task.ok = false;
+                    }
+                }
             }
         }
-        Ok(())
     }
 
     /// The full name a call refers to. `caller` starts the unknown-task message
@@ -335,18 +535,18 @@ impl Cx {
             (None, _) if config.task(name).is_some() => Ok(name.to_string()),
             (None, [single]) if config.group(single).is_some() => {
                 let members = config.tasks_in(Some(single));
+                // A group whose tasks all failed to parse has no example to give.
                 let example = call
                     .args
                     .first()
                     .filter(|a| members.iter().any(|t| &t.name == *a))
-                    .unwrap_or(&members[0].name);
+                    .or(members.first().map(|t| &t.name))
+                    .map_or(String::new(), |t| format!(", e.g. `call {single}.{t}`"));
                 Err(self
                     .err(
                         Page::Call,
                         "rask::unknown_task",
-                        format!(
-                            "`{single}` is a group; call one of its tasks, e.g. `call {single}.{example}`"
-                        ),
+                        format!("`{single}` is a group; call one of its tasks{example}"),
                         node.span(),
                     )
                     .label("a group, not a task"))
@@ -355,22 +555,64 @@ impl Cx {
         }
     }
 
-    fn hook(&self, node: &KdlNode) -> Result<Hook> {
-        let name = self.name_arg(node, Page::Hook)?;
+    /// `hook <name> ...`: `None` (after reporting) when its name is not usable.
+    fn hook<'a>(&self, node: &'a KdlNode) -> Option<ParsedHook<'a>> {
+        let name = self.check(self.name_arg(node, Page::Hook))?;
         if !GIT_HOOKS.contains(&name.as_str()) {
-            return Err(self
-                .err(
+            self.report(
+                self.err(
                     Page::Hook,
                     "rask::invalid_name",
                     format!("unknown git hook `{name}`"),
                     node.span(),
                 )
-                .label("not a git hook"));
+                .label("not a git hook"),
+            );
+            return None;
         }
+        let parallel = self.check(self.hook_props(node, &name));
+        let mut ok = parallel.is_some();
+        let mut tasks = Vec::new();
+        let mut calls = Vec::new();
+        let mut changed = None;
+        for child in children(node) {
+            let result = match child.name().value() {
+                "call" => self.call(child).map(|call| {
+                    tasks.push(call);
+                    calls.push(CallSite::new(child));
+                }),
+                "task" => Err(self.task_as_call(child, "hook")),
+                "changed" => self.changed(child, &name).map(|glob| changed = Some(glob)),
+                other => Err(self
+                    .err(
+                        Page::Hook,
+                        "rask::unknown_node",
+                        format!("unknown node `{other}` in hook; expected `call` or `changed`"),
+                        child.span(),
+                    )
+                    .label(UNKNOWN_NODE)),
+            };
+            ok &= self.check(result).is_some();
+        }
+        Some(ParsedHook {
+            hook: Hook {
+                name,
+                parallel: parallel.unwrap_or(false),
+                tasks,
+                changed,
+            },
+            node,
+            calls,
+            ok,
+        })
+    }
+
+    /// A hook's properties: whether it runs its tasks in parallel.
+    fn hook_props(&self, node: &KdlNode, name: &str) -> Result<bool> {
         let mut parallel = false;
         for entry in node.entries() {
             match entry.name().map(|n| n.value()) {
-                None if entry.value().as_string() == Some(&name) => {}
+                None if entry.value().as_string() == Some(name) => {}
                 Some("parallel") => {
                     parallel = entry.value().as_bool().ok_or_else(|| {
                         self.err(
@@ -404,43 +646,22 @@ impl Cx {
                 }
             }
         }
-        let mut tasks = Vec::new();
-        let mut changed = None;
-        for child in children(node) {
-            match child.name().value() {
-                "call" => tasks.push(self.call(child)?),
-                "task" => return Err(self.task_as_call(child, "hook")),
-                "changed" => {
-                    if name != "pre-commit" {
-                        return Err(self
-                            .err(
-                                Page::Hook,
-                                "rask::unknown_node",
-                                "`changed` is only supported in `pre-commit`",
-                                child.span(),
-                            )
-                            .label("not in `pre-commit`"));
-                    }
-                    changed = Some(self.name_arg(child, Page::Hook)?);
-                }
-                other => {
-                    return Err(self
-                        .err(
-                            Page::Hook,
-                            "rask::unknown_node",
-                            format!("unknown node `{other}` in hook; expected `call` or `changed`"),
-                            child.span(),
-                        )
-                        .label(UNKNOWN_NODE));
-                }
-            }
+        Ok(parallel)
+    }
+
+    /// `changed <glob>` in hook `hook`.
+    fn changed(&self, node: &KdlNode, hook: &str) -> Result<String> {
+        if hook != "pre-commit" {
+            return Err(self
+                .err(
+                    Page::Hook,
+                    "rask::unknown_node",
+                    "`changed` is only supported in `pre-commit`",
+                    node.span(),
+                )
+                .label("not in `pre-commit`"));
         }
-        Ok(Hook {
-            name,
-            parallel,
-            tasks,
-            changed,
-        })
+        self.name_arg(node, Page::Hook)
     }
 
     /// `task` where a call belongs: calls are written `call` since task groups.
@@ -506,60 +727,6 @@ impl Cx {
         Ok(TaskCall { task, args, props })
     }
 
-    /// Hook entries must name existing tasks, and their properties must match the task's inputs.
-    fn check_hook(&self, config: &Config, hook: &Hook, node: &KdlNode) -> Result<()> {
-        for (entry, child) in hook.tasks.iter().zip(call_nodes(node)) {
-            let Some(task) = config.task(&entry.task) else {
-                return Err(self
-                    .err(
-                        Page::Call,
-                        "rask::unknown_task",
-                        format!(
-                            "hook `{}` refers to unknown task `{}`",
-                            hook.name, entry.task
-                        ),
-                        child.span(),
-                    )
-                    .label(NO_SUCH_TASK));
-            };
-            self.check_props(task, entry, child)?;
-        }
-        Ok(())
-    }
-
-    /// Calls inside `task` must name existing tasks and resolve to valid inputs.
-    fn check_task_calls(&self, config: &Config, task: &Task, node: &KdlNode) -> Result<()> {
-        for (call, child) in task.calls().zip(call_nodes(node)) {
-            let Some(callee) = config.task(&call.task) else {
-                return Err(self
-                    .err(
-                        Page::Call,
-                        "rask::unknown_task",
-                        format!(
-                            "task `{}` calls unknown task `{}`",
-                            task.full_name(),
-                            call.task
-                        ),
-                        child.span(),
-                    )
-                    .label(NO_SUCH_TASK));
-            };
-            self.check_props(callee, call, child)?;
-            invocation::from_call(callee, call)
-                .and_then(|provided| invocation::resolve(callee, provided))
-                .map_err(|e| {
-                    self.err(
-                        Page::Call,
-                        "rask::call_value",
-                        format!("`call {}`: {e}", call.task),
-                        child.span(),
-                    )
-                    .label(format!("does not fit the inputs of `{}`", call.task))
-                })?;
-        }
-        Ok(())
-    }
-
     /// A call's properties must name the task's flags (with booleans) or options (with values).
     fn check_props(&self, task: &Task, entry: &TaskCall, child: &KdlNode) -> Result<()> {
         for (key, value) in &entry.props {
@@ -608,17 +775,52 @@ impl Cx {
         Ok(())
     }
 
-    /// Calls must not form a cycle: three-color depth-first search over the call graph.
-    fn check_cycles(&self, config: &Config, nodes: &[&KdlNode]) -> Result<()> {
+    /// A call inside a task must give `callee` valid inputs.
+    fn check_call(&self, callee: &Task, call: &TaskCall, node: &KdlNode) -> Result<()> {
+        self.check_props(callee, call, node)?;
+        invocation::from_call(callee, call)
+            .and_then(|provided| invocation::resolve(callee, provided))
+            .map_err(|e| {
+                self.err(
+                    Page::Call,
+                    "rask::call_value",
+                    format!("`call {}`: {e}", call.task),
+                    node.span(),
+                )
+                .label(format!("does not fit the inputs of `{}`", call.task))
+            })?;
+        Ok(())
+    }
+
+    /// Calls must not form a cycle: three-color depth-first search over the call graph, leaving
+    /// out calls that were not resolved and calls to `broken` tasks. Each call that closes a
+    /// cycle is reported, and its task marked as failed.
+    fn check_cycles(&self, tasks: &mut [ParsedTask], broken: &[String]) {
         #[derive(Clone, Copy, PartialEq)]
         enum Color {
             Unvisited,
             OnStack,
             Done,
         }
-        let index = |name: &str| config.tasks.iter().position(|t| t.full_name() == name);
-        let mut color = vec![Color::Unvisited; config.tasks.len()];
-        for start in 0..config.tasks.len() {
+        let names: Vec<String> = tasks.iter().map(|t| t.task.full_name()).collect();
+        // For each task, the tasks it calls, with the call's node.
+        let edges: Vec<Vec<(usize, &KdlNode)>> = tasks
+            .iter()
+            .map(|t| {
+                t.task
+                    .calls()
+                    .zip(&t.calls)
+                    .filter(|(call, site)| site.resolved && !broken.contains(&call.task))
+                    .map(|(call, site)| {
+                        let callee = names.iter().position(|n| *n == call.task);
+                        (callee.expect("resolved"), site.node)
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut closing: Vec<usize> = Vec::new();
+        let mut color = vec![Color::Unvisited; tasks.len()];
+        for start in 0..tasks.len() {
             if color[start] != Color::Unvisited {
                 continue;
             }
@@ -626,14 +828,12 @@ impl Cx {
             let mut stack = vec![(start, 0usize)];
             color[start] = Color::OnStack;
             while let Some(&(task, i)) = stack.last() {
-                let call = config.tasks[task].calls().nth(i);
                 stack.last_mut().expect("non-empty").1 += 1;
-                let Some(call) = call else {
+                let Some(&(callee, node)) = edges[task].get(i) else {
                     color[task] = Color::Done;
                     stack.pop();
                     continue;
                 };
-                let callee = index(&call.task).expect("calls checked before cycles");
                 match color[callee] {
                     Color::Done => {}
                     Color::Unvisited => {
@@ -642,131 +842,188 @@ impl Cx {
                     }
                     Color::OnStack => {
                         let from = stack.iter().position(|&(t, _)| t == callee).unwrap();
-                        let path: Vec<String> = stack[from..]
+                        let path: Vec<&str> = stack[from..]
                             .iter()
-                            .map(|&(t, _)| config.tasks[t].full_name())
-                            .chain([config.tasks[callee].full_name()])
+                            .map(|&(t, _)| names[t].as_str())
+                            .chain([names[callee].as_str()])
                             .collect();
-                        let child = call_nodes(nodes[task]).nth(i).unwrap();
-                        return Err(self
-                            .err(
+                        self.report(
+                            self.err(
                                 Page::Call,
                                 "rask::call_cycle",
                                 format!(
                                     "task `{}` calls itself: {}",
-                                    config.tasks[callee].full_name(),
+                                    names[callee],
                                     path.join(" → ")
                                 ),
-                                child.span(),
+                                node.span(),
                             )
-                            .label("closes the cycle"));
+                            .label("closes the cycle"),
+                        );
+                        closing.push(task);
                     }
                 }
             }
         }
-        Ok(())
+        for task in closing {
+            tasks[task].ok = false;
+        }
     }
 
-    fn task(&self, node: &KdlNode, group: Option<&str>) -> Result<Task> {
-        let name = self.name_arg(node, Page::Task)?;
+    /// `task <name> ...`: `None` (after reporting) when its name is not usable. Each child is
+    /// checked on its own; an input or env that fails still claims its name, so references to
+    /// it are not reported again.
+    fn task<'a>(&self, node: &'a KdlNode, group: Option<&str>) -> Option<ParsedTask<'a>> {
+        let name = self.check(self.name_arg(node, Page::Task))?;
         if name.contains('.') {
-            return Err(self
-                .err(
+            self.report(
+                self.err(
                     Page::Task,
                     "rask::invalid_name",
                     "task names cannot contain `.`",
                     node.span(),
                 )
-                .label("name contains `.`"));
+                .label("name contains `.`"),
+            );
+            return None;
         }
+        let desc = self.check(self.desc(node, Page::Task));
         let mut task = Task {
             name,
             group: group.map(str::to_string),
-            desc: self.desc(node, Page::Task)?,
+            desc: desc.clone().flatten(),
             inputs: Vec::new(),
             envs: Vec::new(),
             steps: Vec::new(),
         };
+        let mut calls = Vec::new();
+        // Every input and env name, with the node that first claimed it, failed or not.
+        let mut inputs: Vec<(String, &KdlNode)> = Vec::new();
+        let mut envs: Vec<(String, &KdlNode)> = Vec::new();
+        // Inputs that failed: references to them are not checked.
+        let mut broken_inputs: Vec<String> = Vec::new();
+        // Children that parsed, to check their references once all inputs are known.
         let mut runs = Vec::new();
-        // Parallel to `task.inputs` and `task.envs`.
-        let mut inputs: Vec<&KdlNode> = Vec::new();
-        let mut envs: Vec<&KdlNode> = Vec::new();
+        let mut env_nodes = Vec::new();
+        let mut wrote_steps = false;
+        let mut child_failed = false;
         for child in children(node) {
-            match child.name().value() {
+            let result = match child.name().value() {
                 "flag" | "option" | "arg" => {
-                    let input = self.input(child)?;
-                    if let Some(i) = task.inputs.iter().position(|i| i.name == input.name) {
-                        return Err(self
-                            .err(
-                                Page::Inputs,
-                                "rask::duplicate",
-                                format!("`{}` is declared more than once", input.name),
-                                child.span(),
-                            )
-                            .label(DEFINED_AGAIN)
-                            .related(inputs[i].span(), FIRST_DEFINED));
+                    let result = self.input(child).and_then(|input| {
+                        self.unique(&inputs, &input.name, child, Page::Inputs, || {
+                            format!("`{}` is declared more than once", input.name)
+                        })?;
+                        if input.kind == InputKind::Arg {
+                            self.check_arg_order(&task, &input, child)?;
+                        }
+                        Ok(input)
+                    });
+                    let name = match &result {
+                        Ok(input) => Some(input.name.clone()),
+                        Err(_) => self.name_arg(child, Page::Inputs).ok(),
+                    };
+                    if let Some(name) = name.filter(|n| !inputs.iter().any(|(i, _)| i == n)) {
+                        if result.is_err() {
+                            broken_inputs.push(name.clone());
+                        }
+                        inputs.push((name, child));
                     }
-                    if input.kind == InputKind::Arg {
-                        self.check_arg_order(&task, &input, child)?;
-                    }
-                    task.inputs.push(input);
-                    inputs.push(child);
+                    result.map(|input| task.inputs.push(input))
                 }
                 "env" => {
-                    let env = self.env(child)?;
-                    if let Some(i) = task.envs.iter().position(|e| e.name == env.name) {
-                        return Err(self
-                            .err(
-                                Page::Env,
-                                "rask::duplicate",
-                                format!("`env {}` is declared more than once", env.name),
-                                child.span(),
-                            )
-                            .label(DEFINED_AGAIN)
-                            .related(envs[i].span(), FIRST_DEFINED));
+                    let result = self.env(child).and_then(|env| {
+                        self.unique(&envs, &env.name, child, Page::Env, || {
+                            format!("`env {}` is declared more than once", env.name)
+                        })?;
+                        Ok(env)
+                    });
+                    let name = match &result {
+                        Ok(env) => Some(env.name.clone()),
+                        Err(_) => self.env_name(child).ok(),
+                    };
+                    if let Some(name) = name.filter(|n| !envs.iter().any(|(e, _)| e == n)) {
+                        envs.push((name, child));
                     }
-                    task.envs.push(env);
-                    envs.push(child);
+                    result.map(|env| {
+                        task.envs.push(env);
+                        env_nodes.push(child);
+                    })
                 }
                 "run" => {
-                    runs.push(child);
-                    task.steps.push(Step::Run(self.run(child)?));
+                    wrote_steps = true;
+                    self.run(child).map(|run| {
+                        task.steps.push(Step::Run(run));
+                        runs.push(child);
+                    })
                 }
-                "call" => task.steps.push(Step::Call(self.call(child)?)),
-                "task" => return Err(self.task_as_call(child, "task")),
-                other => {
-                    return Err(self
-                        .err(
-                            Page::Task,
-                            "rask::unknown_node",
-                            format!(
-                                "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
-                            ),
-                            child.span(),
-                        )
-                        .label(UNKNOWN_NODE));
+                "call" => {
+                    wrote_steps = true;
+                    self.call(child).map(|call| {
+                        task.steps.push(Step::Call(call));
+                        calls.push(CallSite::new(child));
+                    })
                 }
-            }
+                "task" => Err(self.task_as_call(child, "task")),
+                other => Err(self
+                    .err(
+                        Page::Task,
+                        "rask::unknown_node",
+                        format!(
+                            "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
+                        ),
+                        child.span(),
+                    )
+                    .label(UNKNOWN_NODE)),
+            };
+            child_failed |= self.check(result).is_none();
         }
-        if task.steps.is_empty() {
-            return Err(self
-                .err(
+        // A failed child may be the `run` or `call` meant to be there.
+        if !wrote_steps && !child_failed {
+            child_failed = true;
+            self.report(
+                self.err(
                     Page::Task,
                     "rask::missing_value",
                     format!("task `{}` has no `run` or `call`", task.full_name()),
                     node.span(),
                 )
-                .label("no `run` or `call` in this task"));
+                .label("no `run` or `call` in this task"),
+            );
         }
         for run in runs {
-            for piece in children(run) {
-                self.check_references(&task, piece, false)?;
-            }
+            let result = children(run)
+                .try_for_each(|piece| self.check_references(&task, &broken_inputs, piece, false));
+            child_failed |= self.check(result).is_none();
         }
-        for env in envs {
-            self.check_references(&task, env, true)?;
+        for env in env_nodes {
+            let result = self.check_references(&task, &broken_inputs, env, true);
+            child_failed |= self.check(result).is_none();
         }
-        Ok(task)
+        Some(ParsedTask {
+            task,
+            node,
+            calls,
+            ok: desc.is_some() && !child_failed,
+        })
+    }
+
+    /// `name` must not be among `declared` yet.
+    fn unique(
+        &self,
+        declared: &[(String, &KdlNode)],
+        name: &str,
+        node: &KdlNode,
+        page: Page,
+        message: impl FnOnce() -> String,
+    ) -> Result<()> {
+        match declared.iter().find(|(n, _)| n == name) {
+            None => Ok(()),
+            Some((_, first)) => Err(self
+                .err(page, "rask::duplicate", message(), node.span())
+                .label(DEFINED_AGAIN)
+                .related(first.span(), FIRST_DEFINED)),
+        }
     }
 
     fn check_arg_order(&self, task: &Task, input: &Input, node: &KdlNode) -> Result<()> {
@@ -1169,11 +1426,21 @@ impl Cx {
 
     /// In `node`'s entries, `(var)` must name an option or arg, and `if=`/`unless=` must name a
     /// flag, of this task. In `env` (`single`), the option or arg must also not be variadic.
-    fn check_references(&self, task: &Task, node: &KdlNode, single: bool) -> Result<()> {
+    /// Names in `broken` are inputs that failed to parse, so references to them are skipped.
+    fn check_references(
+        &self,
+        task: &Task,
+        broken: &[String],
+        node: &KdlNode,
+        single: bool,
+    ) -> Result<()> {
         let page = if single { Page::Env } else { Page::Run };
         for entry in node.entries() {
             if let Some(key @ ("if" | "unless")) = entry.name().map(|n| n.value()) {
                 let name = entry.value().as_string().unwrap_or_default();
+                if broken.iter().any(|b| b == name) {
+                    continue;
+                }
                 if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
                     return Err(self
                         .err(
@@ -1186,6 +1453,9 @@ impl Cx {
                 }
             } else if entry.ty().is_some_and(|t| t.value() == "var") {
                 let name = entry.value().as_string().unwrap_or_default();
+                if broken.iter().any(|b| b == name) {
+                    continue;
+                }
                 match task.input(name) {
                     None => {
                         return Err(self
@@ -1273,7 +1543,8 @@ impl Cx {
         Ok(())
     }
 
-    fn env(&self, node: &KdlNode) -> Result<EnvVar> {
+    /// `env`'s first argument, which must be a valid environment variable name.
+    fn env_name(&self, node: &KdlNode) -> Result<String> {
         let name = self.name_arg(node, Page::Env)?;
         let valid = name
             .chars()
@@ -1290,6 +1561,11 @@ impl Cx {
                 )
                 .label("not a valid name"));
         }
+        Ok(name)
+    }
+
+    fn env(&self, node: &KdlNode) -> Result<EnvVar> {
+        let name = self.env_name(node)?;
         let mut values = node.entries().iter().filter(|e| e.name().is_none()).skip(1);
         let positional = values.next();
         if let Some(extra) = values.next() {
@@ -1471,11 +1747,6 @@ const GIT_HOOKS: &[&str] = &[
     "post-index-change",
 ];
 
-/// The `task` children of a hook or task, matching its calls one to one.
-fn call_nodes(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
-    children(node).filter(|c| c.name().value() == "call")
-}
-
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
     node.children().into_iter().flat_map(|d| d.nodes())
 }
@@ -1502,6 +1773,7 @@ mod tests {
     fn syntax_error_without_kdl_label_gets_a_specific_label() {
         let cx = Cx {
             src: NamedSource::new("rask.kdl", "task a {".to_string()),
+            errors: RefCell::new(Vec::new()),
         };
         let input = std::sync::Arc::new("task a {".to_string());
         let e = kdl::KdlError {
@@ -1515,7 +1787,7 @@ mod tests {
                 severity: miette::Severity::Error,
             }],
         };
-        let d = cx.syntax_error(&e);
+        let d = cx.syntax_errors(&e).remove(0);
         assert_eq!(d.code, "rask::syntax");
         assert_eq!(d.label, "invalid KDL");
     }
