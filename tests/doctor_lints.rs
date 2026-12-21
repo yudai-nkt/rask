@@ -1,6 +1,6 @@
 mod common;
 use rask::config::analyze;
-use rask::diagnostic::{Diagnostic, Severity};
+use rask::diagnostic::{Diagnostic, Page, Severity};
 use rask::doctor::lints::lint;
 
 fn lint_src(s: &str) -> Vec<Diagnostic> {
@@ -19,6 +19,7 @@ fn unused_option_is_warned() {
     assert_eq!(codes(&d), ["rask::unused_input"]);
     assert_eq!(d[0].severity, Severity::Warning);
     assert_eq!(d[0].label, "never used");
+    assert_eq!(d[0].url, Some(Page::Inputs.url()));
 }
 
 #[test]
@@ -44,6 +45,7 @@ fn var_in_env_counts_as_use() {
 fn task_named_doctor_is_shadowed() {
     let d = lint_src("task doctor { run \"x\" }");
     assert_eq!(codes(&d), ["rask::shadowed_builtin"]);
+    assert_eq!(d[0].url, Some(Page::Task.url()));
     assert_eq!(
         d[0].help.as_deref(),
         Some("run it with `rask --task doctor`")
@@ -52,10 +54,9 @@ fn task_named_doctor_is_shadowed() {
 
 #[test]
 fn group_named_hook_is_shadowed() {
-    assert_eq!(
-        codes(&lint_src("group hook { task a { run \"x\" } }")),
-        ["rask::shadowed_builtin"]
-    );
+    let d = lint_src("group hook { task a { run \"x\" } }");
+    assert_eq!(codes(&d), ["rask::shadowed_builtin"]);
+    assert_eq!(d[0].url, Some(Page::Group.url()));
 }
 
 #[test]
@@ -65,10 +66,16 @@ fn task_in_group_named_help_is_not_shadowed() {
 
 #[test]
 fn hook_call_missing_required_is_error() {
-    let d =
-        lint_src("task t { arg p string; run \"x\" { pos (var)p } }\nhook pre-commit { call t }");
+    let src = "task t { arg p string; run \"x\" { pos (var)p } }\nhook pre-commit { call t }";
+    let d = lint_src(src);
     assert_eq!(codes(&d), ["rask::call_value"]);
     assert_eq!(d[0].severity, Severity::Error);
+    let span = d[0].span.unwrap();
+    assert_eq!(span.offset(), src.find("call t").unwrap());
+    assert_eq!(
+        src[span.offset()..span.offset() + span.len()].trim_end(),
+        "call t"
+    );
 }
 
 #[test]
@@ -81,9 +88,12 @@ fn hook_call_value_outside_choices_is_error() {
 
 #[test]
 fn invalid_changed_glob_is_error() {
-    let d = lint_src("task t { run \"x\" }\nhook pre-commit { call t; changed \"a/{b\" }");
+    let src = "task t { run \"x\" }\nhook pre-commit { call t; changed \"a/{b\" }";
+    let d = lint_src(src);
     assert_eq!(codes(&d), ["rask::invalid_glob"]);
     assert_eq!(d[0].severity, Severity::Error);
+    let span = d[0].span.unwrap();
+    assert_eq!(&src[span.offset()..span.offset() + span.len()], "\"a/{b\"");
 }
 
 #[test]

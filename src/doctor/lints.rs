@@ -1,10 +1,10 @@
 //! Checks that need only the parsed config: unused inputs, shadowed built-ins, and hook
 //! entries and globs that would fail when the hook runs.
 
-use miette::NamedSource;
+use miette::{NamedSource, SourceSpan};
 
 use crate::cli::BUILTINS;
-use crate::config::{Config, Input, InputKind, PieceValue, Step, Task};
+use crate::config::{Cond, Config, EnvValue, Input, InputKind, PieceValue, Step, Task};
 use crate::diagnostic::{Diagnostic, Page, Severity};
 use crate::invocation;
 
@@ -69,10 +69,10 @@ pub fn lint(config: &Config, src: &NamedSource<String>) -> Vec<Diagnostic> {
 /// Whether an `opt`, `pos` or `env` of `task` refers to `input`, by `(var)` or `if=`/`unless=`.
 fn is_used(task: &Task, input: &Input) -> bool {
     let name = input.name.as_str();
-    let cond = |c: &Option<crate::config::Cond>| c.as_ref().is_some_and(|c| c.flag == name);
+    let cond = |c: &Option<Cond>| c.as_ref().is_some_and(|c| c.flag == name);
     task.envs
         .iter()
-        .any(|e| cond(&e.cond) || matches!(&e.value, crate::config::EnvValue::Var(v) if v == name))
+        .any(|e| cond(&e.cond) || matches!(&e.value, EnvValue::Var(v) if v == name))
         || task.steps.iter().any(|s| match s {
             Step::Run(run) => run.pieces.iter().any(|p| {
                 cond(&p.cond)
@@ -107,7 +107,7 @@ fn shadowed(
     page: Page,
     kind: &str,
     name: &str,
-    span: miette::SourceSpan,
+    span: SourceSpan,
     src: &NamedSource<String>,
 ) -> Diagnostic {
     Diagnostic::at(
