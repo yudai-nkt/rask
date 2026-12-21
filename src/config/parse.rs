@@ -68,6 +68,9 @@ struct ParsedTask<'a> {
     calls: Vec<CallSite<'a>>,
     /// No error in the task or any of its children.
     ok: bool,
+    /// The task holds its name: it is not a duplicate of an earlier one. A duplicate is still
+    /// checked, but calls never resolve to it.
+    registered: bool,
 }
 
 /// A hook as parsed, before calls are resolved and checked.
@@ -165,15 +168,19 @@ impl Cx {
         let mut hooks: Vec<ParsedHook> = Vec::new();
         // Names of top-level tasks and groups, which share one namespace, with their nodes.
         let mut top_level: Vec<(String, &KdlNode)> = Vec::new();
+        // Task names that were reported as invalid: calls to them raise nothing further.
+        let mut invalid_names: Vec<String> = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
                     let Some(task) = self.task(node, None) else {
+                        let name = self.name_arg(node, Page::Task).ok();
+                        invalid_names.extend(name.filter(|n| n.contains('.')));
                         continue;
                     };
-                    let name = &task.task.name;
-                    if let Some((_, first)) = top_level.iter().find(|(n, _)| n == name) {
-                        let message = if groups.iter().any(|(g, _)| &g.name == name) {
+                    let name = task.task.name.clone();
+                    if let Some((_, first)) = top_level.iter().find(|(n, _)| *n == name) {
+                        let message = if groups.iter().any(|(g, _)| g.name == name) {
                             format!("`{name}` is defined more than once")
                         } else {
                             format!("task `{name}` is defined more than once")
@@ -183,9 +190,14 @@ impl Cx {
                                 .label(DEFINED_AGAIN)
                                 .related(first.span(), FIRST_DEFINED),
                         );
+                        tasks.push(ParsedTask {
+                            ok: false,
+                            registered: false,
+                            ..task
+                        });
                         continue;
                     }
-                    top_level.push((name.clone(), node));
+                    top_level.push((name, node));
                     tasks.push(task);
                 }
                 "group" => {
@@ -229,6 +241,7 @@ impl Cx {
                             .label(DEFINED_AGAIN)
                             .related(first.node.span(), FIRST_DEFINED),
                         );
+                        hooks.push(ParsedHook { ok: false, ..hook });
                         continue;
                     }
                     hooks.push(hook);
@@ -245,16 +258,16 @@ impl Cx {
             }
         }
         let group_list: Vec<Group> = groups.iter().map(|(g, _)| g.clone()).collect();
-        self.resolve_calls(&mut tasks, &mut hooks, &group_list);
+        self.resolve_calls(&mut tasks, &mut hooks, &group_list, &invalid_names);
         // Calls to these tasks are not checked further: what they would be checked against
         // may be what is broken.
         let broken: Vec<String> = tasks
             .iter()
-            .filter(|t| !t.ok)
+            .filter(|t| t.registered && !t.ok)
             .map(|t| t.task.full_name())
             .collect();
         let lookup = Config {
-            tasks: tasks.iter().map(|t| t.task.clone()).collect(),
+            tasks: registered(&tasks),
             groups: Vec::new(),
             hooks: Vec::new(),
         };
@@ -376,6 +389,11 @@ impl Cx {
                             .label(DEFINED_AGAIN)
                             .related(first.node.span(), FIRST_DEFINED),
                         );
+                        members.push(ParsedTask {
+                            ok: false,
+                            registered: false,
+                            ..task
+                        });
                         continue;
                     }
                     members.push(task);
@@ -406,7 +424,7 @@ impl Cx {
                 }
             }
         }
-        // A failed child may be the `task` meant to be there.
+        // Only unknown nodes fail here, and one may be the `task` meant to be there.
         if !wrote_task && !child_failed {
             child_failed = true;
             self.report(
@@ -427,16 +445,26 @@ impl Cx {
     }
 
     /// Rewrites every call's name to the callee's full name, resolved from the caller's group.
-    /// Every task whose name parsed is a callee, with or without errors.
-    fn resolve_calls(&self, tasks: &mut [ParsedTask], hooks: &mut [ParsedHook], groups: &[Group]) {
+    /// Every task whose name parsed is a callee, with or without errors; calls to
+    /// `invalid_names` are left unresolved without an error.
+    fn resolve_calls(
+        &self,
+        tasks: &mut [ParsedTask],
+        hooks: &mut [ParsedHook],
+        groups: &[Group],
+        invalid_names: &[String],
+    ) {
         let lookup = Config {
-            tasks: tasks.iter().map(|t| t.task.clone()).collect(),
+            tasks: registered(tasks),
             groups: groups.to_vec(),
             hooks: Vec::new(),
         };
         for hook in hooks {
             let caller = format!("hook `{}` refers to", hook.hook.name);
             for (call, site) in hook.hook.tasks.iter_mut().zip(&mut hook.calls) {
+                if invalid_names.contains(&call.task) {
+                    continue;
+                }
                 match self.resolve(&lookup, None, &caller, call, site.node) {
                     Ok(full) => {
                         call.task = full;
@@ -457,6 +485,9 @@ impl Cx {
                 Step::Run(_) => None,
             });
             for (call, site) in calls.zip(&mut task.calls) {
+                if group.is_none() && invalid_names.contains(&call.task) {
+                    continue;
+                }
                 match self.resolve(&lookup, group.as_deref(), &caller, call, site.node) {
                     Ok(full) => {
                         call.task = full;
@@ -907,6 +938,8 @@ impl Cx {
         let mut env_nodes = Vec::new();
         let mut wrote_steps = false;
         let mut child_failed = false;
+        // A child failed that may be a mistyped `run` or `call`.
+        let mut mistyped = false;
         for child in children(node) {
             let result = match child.name().value() {
                 "flag" | "option" | "arg" => {
@@ -964,8 +997,13 @@ impl Cx {
                         calls.push(CallSite::new(child));
                     })
                 }
-                "task" => Err(self.task_as_call(child, "task")),
-                other => Err(self
+                "task" => {
+                    mistyped = true;
+                    Err(self.task_as_call(child, "task"))
+                }
+                other => {
+                    mistyped = true;
+                    Err(self
                     .err(
                         Page::Task,
                         "rask::unknown_node",
@@ -974,12 +1012,12 @@ impl Cx {
                         ),
                         child.span(),
                     )
-                    .label(UNKNOWN_NODE)),
+                    .label(UNKNOWN_NODE))
+                }
             };
             child_failed |= self.check(result).is_none();
         }
-        // A failed child may be the `run` or `call` meant to be there.
-        if !wrote_steps && !child_failed {
+        if !wrote_steps && !mistyped {
             child_failed = true;
             self.report(
                 self.err(
@@ -1005,6 +1043,7 @@ impl Cx {
             node,
             calls,
             ok: desc.is_some() && !child_failed,
+            registered: true,
         })
     }
 
@@ -1746,6 +1785,15 @@ const GIT_HOOKS: &[&str] = &[
     "p4-pre-submit",
     "post-index-change",
 ];
+
+/// The tasks that hold their names, for looking up callees.
+fn registered(tasks: &[ParsedTask]) -> Vec<Task> {
+    tasks
+        .iter()
+        .filter(|t| t.registered)
+        .map(|t| t.task.clone())
+        .collect()
+}
 
 fn children(node: &KdlNode) -> impl Iterator<Item = &KdlNode> {
     node.children().into_iter().flat_map(|d| d.nodes())

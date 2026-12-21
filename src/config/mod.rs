@@ -251,6 +251,7 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
 }
 
 /// What [`analyze`] found in a config file.
+#[derive(Debug)]
 pub struct Analysis {
     /// The tasks, groups and hooks without errors (and calling only such tasks); `None` when
     /// the file is not valid KDL.
