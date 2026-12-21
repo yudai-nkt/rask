@@ -148,8 +148,8 @@ tasks:
 
 What the comparison shows:
 
-- **Length.** The KDL is 15 lines; the TOML takes 31 and the YAML 26 for the same
-  content.
+- **Length.** A node holds a command and its modifiers on one line, while a table spreads
+  them over a line per key, so the TOML and YAML tend to run longer for the same content.
 - **Where a step starts.** In KDL every step is one line that starts with `run` or
   `call`. In TOML each step is a `[[tasks.<name>.steps]]` header whose kind is found in
   the keys below it; in YAML it is a `-` whose kind is the first key.
