@@ -12,6 +12,38 @@ pub use parse::analyze;
 
 pub const FILE_NAME: &str = "rask.kdl";
 
+/// Hook names git invokes (githooks(5)).
+pub const GIT_HOOKS: &[&str] = &[
+    "applypatch-msg",
+    "pre-applypatch",
+    "post-applypatch",
+    "pre-commit",
+    "pre-merge-commit",
+    "prepare-commit-msg",
+    "commit-msg",
+    "post-commit",
+    "pre-rebase",
+    "post-checkout",
+    "post-merge",
+    "pre-push",
+    "pre-receive",
+    "update",
+    "proc-receive",
+    "post-receive",
+    "post-update",
+    "reference-transaction",
+    "push-to-checkout",
+    "pre-auto-gc",
+    "post-rewrite",
+    "sendemail-validate",
+    "fsmonitor-watchman",
+    "p4-changelist",
+    "p4-prepare-changelist",
+    "p4-post-changelist",
+    "p4-pre-submit",
+    "post-index-change",
+];
+
 #[derive(Debug, Clone)]
 pub struct Config {
     /// Every task, top-level and in groups, in written order.
@@ -268,6 +300,8 @@ pub struct Analysis {
     /// The tasks, groups and hooks without errors (and calling only such tasks); `None` when
     /// the file is not valid KDL.
     pub config: Option<Config>,
+    /// Every top-level `hook` whose name parsed, including those dropped from `config`.
+    pub hook_names: Vec<String>,
     /// Every error, in source order.
     pub diagnostics: Vec<Diagnostic>,
     pub src: NamedSource<String>,

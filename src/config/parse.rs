@@ -13,8 +13,9 @@ use crate::diagnostic::{self, Diagnostic, Page, Severity};
 use crate::invocation;
 
 use super::{
-    Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, Group, Hook, Input,
-    InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec, ValueType,
+    Analysis, CallValue, Cond, Config, DefaultValue, EnvValue, EnvVar, GIT_HOOKS, Group, Hook,
+    Input, InputKind, Piece, PieceKind, PieceValue, Run, Step, Task, TaskCall, ValueSpec,
+    ValueType,
 };
 
 type Result<T> = std::result::Result<T, Diagnostic>;
@@ -36,19 +37,23 @@ pub fn analyze(source: &str, file_name: &str) -> Analysis {
         src: NamedSource::new(file_name, source.to_string()),
         errors: RefCell::new(Vec::new()),
     };
-    let config = match source.parse::<KdlDocument>() {
-        Ok(doc) => Some(cx.document(&doc)),
+    let (config, hook_names) = match source.parse::<KdlDocument>() {
+        Ok(doc) => {
+            let (config, names) = cx.document(&doc);
+            (Some(config), names)
+        }
         Err(e) => {
             for d in cx.syntax_errors(&e) {
                 cx.report(d);
             }
-            None
+            (None, Vec::new())
         }
     };
     let mut diagnostics = cx.errors.into_inner();
     diagnostic::sort(&mut diagnostics);
     Analysis {
         config,
+        hook_names,
         diagnostics,
         src: cx.src,
     }
@@ -151,7 +156,7 @@ impl Cx {
 
     /// Checks every node, reporting each error, and returns the tasks, groups and hooks that
     /// have no error and call only such tasks.
-    fn document(&self, doc: &KdlDocument) -> Config {
+    fn document(&self, doc: &KdlDocument) -> (Config, Vec<String>) {
         let mut tasks: Vec<ParsedTask> = Vec::new();
         // Each with whether it is free of errors.
         let mut groups: Vec<(Group, bool)> = Vec::new();
@@ -316,6 +321,7 @@ impl Cx {
             .filter(|(g, ok)| *ok && tasks.iter().any(|t| t.group.as_ref() == Some(&g.name)))
             .map(|(g, _)| g)
             .collect();
+        let hook_names = hooks.iter().map(|h| h.hook.name.clone()).collect();
         let hooks = hooks
             .into_iter()
             .filter(|h| {
@@ -327,11 +333,12 @@ impl Cx {
             })
             .map(|h| h.hook)
             .collect();
-        Config {
+        let config = Config {
             tasks,
             groups,
             hooks,
-        }
+        };
+        (config, hook_names)
     }
 
     /// `group <name> { task ... }`: `None` (after reporting) when its name is not usable.
@@ -1762,38 +1769,6 @@ impl Cx {
         }
     }
 }
-
-/// Hook names git invokes (githooks(5)).
-const GIT_HOOKS: &[&str] = &[
-    "applypatch-msg",
-    "pre-applypatch",
-    "post-applypatch",
-    "pre-commit",
-    "pre-merge-commit",
-    "prepare-commit-msg",
-    "commit-msg",
-    "post-commit",
-    "pre-rebase",
-    "post-checkout",
-    "post-merge",
-    "pre-push",
-    "pre-receive",
-    "update",
-    "proc-receive",
-    "post-receive",
-    "post-update",
-    "reference-transaction",
-    "push-to-checkout",
-    "pre-auto-gc",
-    "post-rewrite",
-    "sendemail-validate",
-    "fsmonitor-watchman",
-    "p4-changelist",
-    "p4-prepare-changelist",
-    "p4-post-changelist",
-    "p4-pre-submit",
-    "post-index-change",
-];
 
 /// The tasks that hold their names, for looking up callees.
 fn registered(tasks: &[ParsedTask]) -> Vec<Task> {

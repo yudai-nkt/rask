@@ -6,7 +6,7 @@ use std::process::Command;
 
 use std::io::Write;
 
-use crate::config::Config;
+use crate::config::{Config, GIT_HOOKS};
 use crate::render::Plan;
 use crate::{exec, invocation, render};
 
@@ -102,6 +102,48 @@ pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>
         written.push(path);
     }
     Ok(written)
+}
+
+/// How an installed hook file relates to what `install` would write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShimState {
+    Missing,
+    Current,
+    /// Installed by rask, but different from what `install` would write now.
+    Outdated,
+    /// Not installed by rask.
+    Foreign,
+    /// Installed by rask for a hook the config no longer declares.
+    Leftover,
+}
+
+/// The state of each hook's file: every hook in `config`, then every other git hook that has a
+/// shim installed by rask.
+pub fn install_status(
+    config: &Config,
+    root: &Path,
+) -> Result<Vec<(String, PathBuf, ShimState)>, HookError> {
+    let config_dir = dir_in_repo(root)?;
+    let mut out = Vec::new();
+    for hook in &config.hooks {
+        let path = hook_path(root, &hook.name)?;
+        let state = match std::fs::read_to_string(&path) {
+            Err(_) => ShimState::Missing,
+            Ok(text) if !text.lines().any(|l| l == MARKER) => ShimState::Foreign,
+            Ok(text) if text != shim(&hook.name, &config_dir) => ShimState::Outdated,
+            Ok(_) => ShimState::Current,
+        };
+        out.push((hook.name.clone(), path, state));
+    }
+    for name in GIT_HOOKS.iter().filter(|n| config.hook(n).is_none()) {
+        let path = hook_path(root, name)?;
+        if let Ok(text) = std::fs::read_to_string(&path)
+            && text.lines().any(|l| l == MARKER)
+        {
+            out.push((name.to_string(), path, ShimState::Leftover));
+        }
+    }
+    Ok(out)
 }
 
 /// Whether any staged file matches `glob`.
