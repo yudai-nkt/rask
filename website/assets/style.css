@@ -52,6 +52,36 @@ a:hover { text-decoration-thickness: 3px; }
 .site-header nav a:hover, .site-header nav a[aria-current="page"] {
   color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent);
 }
+/* The nav is a popover (no script): on wide screens it is reset to an ordinary inline nav and
+   the toggle is hidden; on narrow screens the toggle opens it as a menu below itself. */
+.nav-toggle { display: none; }
+@media (width >= 44rem) {
+  .site-header nav[popover] {
+    display: block; position: static; inset: auto; width: auto; height: auto;
+    margin: 0 0 0 auto; padding: 0; border: 0; overflow: visible; color: inherit; background: none;
+  }
+}
+@media (width < 44rem) {
+  .nav-toggle {
+    display: grid; place-items: center; margin-left: auto; padding: 0.375rem;
+    border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--fg);
+    cursor: pointer; anchor-name: --nav-toggle;
+  }
+  .nav-toggle svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+  .nav-toggle-close, .site-header:has(#site-nav:popover-open) .nav-toggle-open { display: none; }
+  .site-header:has(#site-nav:popover-open) .nav-toggle-close { display: inline; }
+  #site-nav {
+    /* Without anchor positioning, fall back to the header's bottom right. */
+    position: absolute; inset: 4rem 1.25rem auto auto; margin: 0;
+    min-width: 12rem; padding: 0.375rem 0; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--fg); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  }
+  @supports (anchor-name: --a) {
+    #site-nav { position-anchor: --nav-toggle; top: anchor(bottom); right: anchor(right); margin-top: 0.5rem; }
+  }
+  #site-nav ul { flex-direction: column; gap: 0; }
+  #site-nav a { display: block; padding: 0.5rem 1rem; }
+}
 main { padding: 1.5rem 0 3rem; }
 h1, h2, h3 { line-height: 1.25; font-weight: 800; }
 strong, th { font-weight: 800; }

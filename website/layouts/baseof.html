@@ -24,7 +24,14 @@
         <img src="{{ "logo/rask-wordmark-light.svg" | absURL }}" alt="rask" width="105" height="41">
       </picture>
     </a>
-    <nav>
+    {{- /* On narrow screens the nav is a popover opened by this button; see style.css. */}}
+    <button class="nav-toggle" type="button" popovertarget="site-nav" aria-label="Menu">
+      <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+        <path class="nav-toggle-open" d="M4 7h16M4 12h16M4 17h16"/>
+        <path class="nav-toggle-close" d="M6 6l12 12M18 6L6 18"/>
+      </svg>
+    </button>
+    <nav id="site-nav" popover>
       <ul>
         {{- $current := . }}
         {{- range site.RegularPages.ByWeight }}
