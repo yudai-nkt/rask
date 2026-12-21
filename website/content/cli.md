@@ -140,10 +140,7 @@ finds at once:
   values and the `changed` glob.
 - **Warnings**: things that are probably wrong but do not stop anything:
   - an input that no `opt`, `pos`, `env`, `if=` or `unless=` uses;
-  - a task or group named like a built-in command, which `rask <name>` does not reach;
-  - a hook that is not installed, whose installed script is out of date or was not
-    written by rask, or a script rask installed for a hook that `rask.kdl` no longer
-    has.
+  - a task or group named like a built-in command, which `rask <name>` does not reach.
 
 Each problem is shown with its place in the file and a code such as `rask::unused_input`:
 
