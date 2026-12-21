@@ -1,4 +1,13 @@
 /* rask documentation site. No external theme. */
+/* Nunito, the typeface of the wordmark: fetched at build time by layouts/_partials/fonts.html,
+   which publishes it at this path (Latin subset; OFL, see fonts/OFL.txt). */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("fonts/nunito-latin.woff2") format("woff2");
+}
 :root {
   --accent: #96f570;
   --ink: #2a2f2b;
@@ -24,7 +33,7 @@ body {
   margin: 0 auto;
   padding: 0 1.25rem;
   max-width: 48rem;
-  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.65;
   color: var(--fg);
   background: var(--bg);
@@ -44,7 +53,8 @@ a:hover { text-decoration-thickness: 3px; }
   color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent);
 }
 main { padding: 1.5rem 0 3rem; }
-h1, h2, h3 { line-height: 1.25; }
+h1, h2, h3 { line-height: 1.25; font-weight: 800; }
+strong, th { font-weight: 800; }
 h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 :not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }

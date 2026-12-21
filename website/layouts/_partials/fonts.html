@@ -1,0 +1,23 @@
+{{- /*
+  Nunito, the typeface of the wordmark, fetched at build time from a pinned Fontsource
+  release so the repository holds no font files. Published as fonts/nunito-latin.woff2
+  (the path style.css loads) with its license beside it as fonts/OFL.txt.
+  Returns the font resource, for the preload link.
+*/ -}}
+{{- $base := "https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5.3.1/" -}}
+{{- $font := "" -}}
+{{- with try (resources.GetRemote (print $base "files/nunito-latin-wght-normal.woff2")) -}}
+  {{- with .Err -}}
+    {{- errorf "fetching Nunito: %s" . -}}
+  {{- else with .Value -}}
+    {{- $font = resources.Copy "fonts/nunito-latin.woff2" . -}}
+  {{- end -}}
+{{- end -}}
+{{- with try (resources.GetRemote (print $base "LICENSE")) -}}
+  {{- with .Err -}}
+    {{- errorf "fetching Nunito's license: %s" . -}}
+  {{- else with .Value -}}
+    {{- (resources.Copy "fonts/OFL.txt" .).Publish -}}
+  {{- end -}}
+{{- end -}}
+{{- return $font -}}
