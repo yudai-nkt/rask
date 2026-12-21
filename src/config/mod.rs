@@ -1,11 +1,11 @@
 //! The `rask.kdl` model and how to find and load it.
 
-mod error;
 mod parse;
 
 use std::path::{Path, PathBuf};
 
-pub use error::ConfigError;
+use crate::diagnostic::{Diagnostic, Page, Severity};
+
 pub use parse::parse_str;
 
 pub const FILE_NAME: &str = "rask.kdl";
@@ -249,13 +249,19 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
 }
 
 /// Reads and parses a config file.
-#[allow(clippy::result_large_err)] // see parse.rs
-pub fn load(path: &Path) -> Result<Config, ConfigError> {
-    let source = std::fs::read_to_string(path).map_err(|e| ConfigError {
-        message: format!("cannot read {}: {e}", path.display()),
-        help: None,
-        span: None,
-        src: miette::NamedSource::new(path.display().to_string(), String::new()),
+pub fn load(path: &Path) -> Result<Config, Vec<Diagnostic>> {
+    let source = std::fs::read_to_string(path).map_err(|e| {
+        vec![Diagnostic {
+            severity: Severity::Error,
+            code: "rask::io",
+            message: format!("cannot read {}: {e}", path.display()),
+            span: None,
+            label: String::new(),
+            related: Vec::new(),
+            help: None,
+            url: Some(Page::Overview.url()),
+            src: None,
+        }]
     })?;
     parse_str(&source, &path.display().to_string())
 }

@@ -1,12 +1,13 @@
 //! Command-line entry point: global options, built-in commands, and running tasks.
 
+use std::io::IsTerminal;
 use std::path::{Path, PathBuf};
 
 use clap::{Parser, Subcommand};
 
 use crate::config::{self, Config, Group, Task};
 use crate::invocation::{self, UsageError};
-use crate::{exec, hooks, interactive, listing, render};
+use crate::{diagnostic, exec, hooks, interactive, listing, render};
 
 /// Names that `rask <name>` resolves to a built-in command rather than a task
 /// (`help` is clap's automatic help subcommand).
@@ -86,8 +87,11 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
     };
     let config = match config::load(&path) {
         Ok(config) => config,
-        Err(e) => {
-            eprintln!("{:?}", miette::Report::new(e));
+        Err(diags) => {
+            let color = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+            for d in &diags {
+                eprint!("{}", diagnostic::render(d, color));
+            }
             return 2;
         }
     };
