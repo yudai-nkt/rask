@@ -44,7 +44,7 @@ from the directory that holds it.
 ## Options
 
 rask's own options go **before** the task name; after it, they would be the task's
-inputs. rask points this out when it sees one in the wrong place.
+inputs.
 
 | Option | Effect |
 |---|---|
