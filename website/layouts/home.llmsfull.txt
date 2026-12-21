@@ -2,7 +2,7 @@
 # {{ site.Title }}
 
 {{ .RawContent | strings.TrimSpace }}
-{{ range site.RegularPages.ByWeight }}
+{{ range partialCached "doc-pages.html" . }}
 <!-- {{ (.OutputFormats.Get "markdown").Permalink }} -->
 # {{ .Title }}
 

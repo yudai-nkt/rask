@@ -6,6 +6,6 @@ The pages below are Markdown. All of them in one file: {{ (.OutputFormats.Get "l
 
 ## Docs
 
-{{ range site.RegularPages.ByWeight -}}
-- [{{ .Title }}]({{ (.OutputFormats.Get "markdown").Permalink }}): {{ .Description }}
+{{ range partialCached "doc-pages.html" . -}}
+- [{{ with .Parent }}{{ if not .IsHome }}{{ .Title }}: {{ end }}{{ end }}{{ .Title }}]({{ (.OutputFormats.Get "markdown").Permalink }}): {{ .Description }}
 {{ end -}}

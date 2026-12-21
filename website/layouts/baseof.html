@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }} · {{ site.Title }}{{ end }}</title>
+  <title>{{ if .IsHome }}{{ site.Title }}{{ else }}{{ .Title }}{{ with .Parent }}{{ if not .IsHome }} · {{ .Title }}{{ end }}{{ end }} · {{ site.Title }}{{ end }}</title>
   <meta name="description" content="{{ .Description | default site.Params.description }}">
   {{- with .OutputFormats.Get "markdown" }}
   <link rel="alternate" type="text/markdown" href="{{ .Permalink }}">
@@ -32,10 +32,26 @@
       </svg>
     </button>
     <nav id="site-nav" popover>
+      {{- /* From menus.main in hugo.toml. An entry with children is a dropdown: on wide screens a
+         popover opened by its button, in the narrow-screen menu a labelled list. */}}
       <ul class="nav-pages">
         {{- $current := . }}
-        {{- range site.RegularPages.ByWeight }}
-        <li><a href="{{ .Permalink }}"{{ if eq . $current }} aria-current="page"{{ end }}>{{ .Title }}</a></li>
+        {{- range site.Menus.main }}
+        {{- if .HasChildren }}
+        {{- $id := printf "nav-%s" .Identifier }}
+        <li class="nav-group">
+          <button class="nav-group-toggle{{ if $current.HasMenuCurrent "main" . }} nav-current{{ end }}" type="button" popovertarget="{{ $id }}" style="anchor-name: --{{ $id }}">
+            {{- .Name }}<svg class="icon-stroke" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+          <span class="nav-group-label">{{ .Name }}</span>
+          <ul class="nav-group-pages" id="{{ $id }}" popover style="position-anchor: --{{ $id }}">
+            {{- range .Children }}
+            <li><a href="{{ .URL }}"{{ if $current.IsMenuCurrent "main" . }} aria-current="page"{{ end }}>{{ .Name }}</a></li>
+            {{- end }}
+          </ul>
+        </li>
+        {{- else }}
+        <li><a href="{{ .URL }}"{{ if $current.IsMenuCurrent "main" . }} aria-current="page"{{ end }}>{{ .Name }}</a></li>
+        {{- end }}
         {{- end }}
       </ul>
       {{- /* Shown as icons beside the page links on wide screens, and with their labels in the menu. */}}

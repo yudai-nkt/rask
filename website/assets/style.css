@@ -55,22 +55,51 @@ a:hover { text-decoration-thickness: 3px; }
 /* Links off the site's pages (llms.txt, GitHub), drawn as icons. */
 .nav-icons svg { display: block; flex: none; }
 .icon-stroke { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-/* The nav is a popover (no script): on wide screens it is reset to an ordinary inline nav and
-   the toggle is hidden; on narrow screens the toggle opens it as a menu below itself. */
+/* A dropdown of the nav (Guide, Configuration): a button and a popover list of pages. */
+.nav-group-toggle {
+  display: inline-flex; align-items: center; gap: 0.125rem; padding: 0; border: 0;
+  font: inherit; color: var(--muted); background: none; cursor: pointer;
+}
+.nav-group-toggle:hover, .nav-group-toggle.nav-current {
+  color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px; text-underline-offset: 3px;
+}
+.nav-group-toggle svg { transition: rotate 0.15s; }
+.nav-group:has(.nav-group-pages:popover-open) .nav-group-toggle svg { rotate: 180deg; }
+.site-header .nav-group-pages { flex-direction: column; gap: 0; }
+/* The nav is a popover (no script): on wide screens it is reset to an ordinary inline nav,
+   with each group's pages in a dropdown, and the toggle is hidden; on narrow screens the
+   toggle opens it as a menu below itself, with each group's pages listed under its name. */
 .nav-toggle { display: none; }
-@media (width >= 48rem) {
+@media (width >= 32rem) {
   .site-header nav[popover] {
     display: flex; align-items: center; gap: 1rem;
     position: static; inset: auto; width: auto; height: auto;
     margin: 0 0 0 auto; padding: 0; border: 0; overflow: visible; color: inherit; background: none;
   }
+  .nav-group-label { display: none; }
+  .nav-group-pages[popover] {
+    /* Without anchor positioning, fall back to the header's bottom right. */
+    position: absolute; inset: 4rem 1.25rem auto auto; margin: 0;
+    min-width: 11rem; padding: 0.375rem 0; border: 1px solid var(--border); border-radius: 8px;
+    color: var(--fg); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  }
+  @supports (anchor-name: --a) {
+    .nav-group-pages[popover] {
+      top: anchor(bottom); right: auto; left: anchor(left); margin: 0.5rem 0 0 -1rem;
+      position-try-fallbacks: flip-inline;
+    }
+  }
+  .nav-group-pages a { display: block; padding: 0.4rem 1rem; }
+  /* `.site-header nav ul` sets display, which would otherwise show a closed dropdown. */
+  .nav-group-pages[popover]:not(:popover-open) { display: none; }
   .nav-icons { align-items: center; gap: 0.75rem; padding-left: 1rem; border-left: 1px solid var(--border); }
   .nav-icon-label {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
   }
 }
-@media (width < 48rem) {
+@media (width < 32rem) {
   .nav-toggle {
     display: grid; place-items: center; margin-left: auto; padding: 0.375rem;
     border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--fg);
@@ -82,7 +111,8 @@ a:hover { text-decoration-thickness: 3px; }
   #site-nav {
     /* Without anchor positioning, fall back to the header's bottom right. */
     position: absolute; inset: 4rem 1.25rem auto auto; margin: 0;
-    min-width: 12rem; padding: 0.375rem 0; border: 1px solid var(--border); border-radius: 8px;
+    min-width: 12rem; max-height: calc(100dvh - 5rem); overflow-y: auto;
+    padding: 0.375rem 0; border: 1px solid var(--border); border-radius: 8px;
     color: var(--fg); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
   }
   @supports (anchor-name: --a) {
@@ -90,10 +120,26 @@ a:hover { text-decoration-thickness: 3px; }
   }
   #site-nav ul { flex-direction: column; gap: 0; }
   #site-nav a { display: block; padding: 0.5rem 1rem; }
+  /* Each group is its name, with its pages indented below it. */
+  .nav-group-toggle { display: none; }
+  .nav-group-label { display: block; padding: 0.5rem 1rem 0.125rem; font-weight: 800; color: var(--fg); }
+  .nav-group-pages[popover] {
+    display: flex; position: static; inset: auto; width: auto; height: auto;
+    margin: 0 0 0.25rem 1rem; padding: 0; border: 0; border-left: 2px solid var(--border);
+    overflow: visible; color: inherit; background: none;
+  }
+  #site-nav .nav-group-pages a { padding: 0.3rem 0.9rem; }
   .nav-icons { margin-top: 0.375rem; padding-top: 0.375rem; border-top: 1px solid var(--border); }
   #site-nav .nav-icons a { display: flex; align-items: center; gap: 0.6rem; }
 }
 main { padding: 1.5rem 0 3rem; }
+/* Pages in a section (Configuration): the section above the title, and the previous and
+   next pages of the section at the end. */
+.breadcrumb { margin: 0 0 -0.75rem; font-size: 0.875rem; color: var(--muted); }
+.pager { display: flex; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); }
+.pager a { color: var(--muted); text-decoration: none; }
+.pager a:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); }
+.pager-next { margin-left: auto; }
 h1, h2, h3 { line-height: 1.25; font-weight: 800; }
 strong, th { font-weight: 800; }
 h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
@@ -101,7 +147,7 @@ code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fo
 :not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
 pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 6px; border: 1px solid var(--border); line-height: 1.5; }
 pre, .chroma { background: var(--code-bg) !important; }
-table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 1rem 0; }
 th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
 blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--accent); color: var(--muted); }
 .site-footer { padding: 1.5rem 0 2.5rem; border-top: 1px solid var(--border); color: var(--muted); font-size: 0.9rem; }

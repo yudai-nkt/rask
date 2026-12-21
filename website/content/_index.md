@@ -33,7 +33,7 @@ cargo fmt --check
 ## Documentation
 
 - [Getting started](getting-started.md): write a first `rask.kdl` and run it.
-- [Configuration](config.md): every node of `rask.kdl`.
+- [Configuration](config/index.md): every node of `rask.kdl`, a page per node.
 - [Command line](cli.md): how to run tasks, global options and exit codes.
 - [Recipes](recipes.md): worked examples.
 - [Why KDL?](why-kdl.md): why rask is configured in KDL, compared with TOML and YAML.

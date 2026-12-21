@@ -80,6 +80,6 @@ status 2, so a caller can learn what tasks exist and how to invoke them. See
 
 ## Next
 
-- [Configuration](config.md) covers every node: options with types and choices,
+- [Configuration](config/index.md) covers every node: options with types and choices,
   environment variables, tasks that call other tasks, groups, and git hooks.
 - [Recipes](recipes.md) shows complete examples.
