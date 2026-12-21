@@ -90,3 +90,18 @@ fn rejects_if_and_unless_together_on_piece() {
     let m = err("task a { flag f; run \"x\" { arg \"-w\" if=f unless=f } }").message;
     assert!(m.contains("give one `if=` or `unless=`"), "{m}");
 }
+
+#[test]
+fn rejects_unknown_run_child() {
+    let m = err("task a { run \"x\" { nope \"y\" } }").message;
+    assert!(
+        m.contains("unknown node `nope` in `run`; expected `arg`"),
+        "{m}"
+    );
+}
+
+#[test]
+fn rejects_arg_without_values() {
+    let m = err("task a { run \"x\" { arg } }").message;
+    assert!(m.contains("`arg` needs at least one value"), "{m}");
+}

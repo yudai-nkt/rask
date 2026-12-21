@@ -88,7 +88,7 @@ fn rejects_duplicate_input() {
     );
 }
 #[test]
-fn rejects_required_after_optional_arg() {
+fn rejects_required_after_optional_pos() {
     assert!(
         err("task a { pos x string default=\"1\"; pos y string; run \"x\" }")
             .message
@@ -97,14 +97,12 @@ fn rejects_required_after_optional_arg() {
 }
 #[test]
 fn rejects_variadic_not_last() {
-    assert!(
-        err("task a { pos x string variadic=#true; pos y string default=\"1\"; run \"x\" }")
-            .message
-            .contains("variadic pos `x` must be the last pos")
-    );
+    let d = err("task a { pos x string variadic=#true; pos y string default=\"1\"; run \"x\" }");
+    assert!(d.message.contains("variadic pos `x` must be the last pos"));
+    assert_eq!(d.code, "rask::pos_order");
 }
 #[test]
-fn rejects_variadic_on_option() {
+fn rejects_variadic_on_opt() {
     assert!(
         err("task a { opt x string variadic=#true; run \"x\" }")
             .message

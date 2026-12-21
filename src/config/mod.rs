@@ -229,7 +229,7 @@ pub struct Hook {
     pub span: SourceSpan,
 }
 
-/// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
+/// `call <name> <pos values>... <flag-or-opt>=<value>...` inside a hook or a task.
 #[derive(Debug, Clone)]
 pub struct TaskCall {
     /// The callee's full name (`fmt.rust`), resolved from where the call is written.

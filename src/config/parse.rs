@@ -750,7 +750,7 @@ impl Cx {
                             format!("`{}` is declared more than once", input.name)
                         })?;
                         if input.kind == InputKind::Pos {
-                            self.check_arg_order(&task, &input, child)?;
+                            self.check_pos_order(&task, &input, child)?;
                         }
                         Ok(input)
                     });
@@ -859,15 +859,15 @@ impl Cx {
         }
     }
 
-    fn check_arg_order(&self, task: &Task, input: &Input, node: &KdlNode) -> Result<()> {
+    fn check_pos_order(&self, task: &Task, input: &Input, node: &KdlNode) -> Result<()> {
         let Some(prev) = task.inputs.iter().rev().find(|i| i.kind == InputKind::Pos) else {
             return Ok(());
         };
-        let prev_spec = prev.spec.as_ref().expect("args have a spec");
+        let prev_spec = prev.spec.as_ref().expect("pos inputs have a spec");
         if prev_spec.variadic {
             return Err(self
                 .err(
-                    "rask::arg_order",
+                    "rask::pos_order",
                     format!("variadic pos `{}` must be the last pos", prev.name),
                     node.span(),
                 )
@@ -880,7 +880,7 @@ impl Cx {
         if required && prev_spec.default != DefaultValue::Required {
             return Err(self
                 .err(
-                    "rask::arg_order",
+                    "rask::pos_order",
                     format!(
                         "required pos `{}` cannot follow optional pos `{}`",
                         input.name, prev.name
@@ -1192,7 +1192,7 @@ impl Cx {
             return Err(self
                 .err(
                     "rask::missing_value",
-                    format!("`{}` needs at least one value", node.name().value()),
+                    "`arg` needs at least one value",
                     node.span(),
                 )
                 .label("no values"));

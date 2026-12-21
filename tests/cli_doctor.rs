@@ -2,7 +2,7 @@ mod common;
 use common::{project, rask};
 use predicates::prelude::*;
 
-const UNUSED_OPTION: &str = "task t {\n  opt x string default=\"a\"\n  run \"true\"\n}\n";
+const UNUSED_OPT: &str = "task t {\n  opt x string default=\"a\"\n  run \"true\"\n}\n";
 
 #[test]
 fn clean_config_says_no_problems_on_stdout() {
@@ -17,7 +17,7 @@ fn clean_config_says_no_problems_on_stdout() {
 
 #[test]
 fn warnings_only_exit_zero() {
-    let d = project(UNUSED_OPTION);
+    let d = project(UNUSED_OPT);
     rask(d.path())
         .arg("doctor")
         .assert()
@@ -64,7 +64,7 @@ fn no_config_exits_two() {
 
 #[test]
 fn piped_output_has_no_ansi() {
-    let d = project(UNUSED_OPTION);
+    let d = project(UNUSED_OPT);
     rask(d.path())
         .arg("doctor")
         .assert()

@@ -14,7 +14,7 @@ fn codes(d: &[Diagnostic]) -> Vec<&'static str> {
 }
 
 #[test]
-fn unused_option_is_warned() {
+fn unused_opt_is_warned() {
     let d = lint_src("task t { opt o string default=#null; run \"x\" }");
     assert_eq!(codes(&d), ["rask::unused_input"]);
     assert_eq!(d[0].severity, Severity::Warning);
@@ -36,7 +36,7 @@ fn unused_flag_help_omits_var() {
 }
 
 #[test]
-fn unused_option_help_offers_only_var() {
+fn unused_opt_help_offers_only_var() {
     // `if=`/`unless=` must name a flag, so they are no way to use an opt or pos.
     let d =
         lint_src("task t { opt o string default=#null; pos a string default=#null; run \"x\" }");
