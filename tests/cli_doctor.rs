@@ -1,5 +1,5 @@
 mod common;
-use common::{project, rask};
+use common::{git_project, project, rask};
 use predicates::prelude::*;
 
 const UNUSED_OPTION: &str = "task t {\n  option x string default=\"a\"\n  run \"true\"\n}\n";
@@ -97,4 +97,62 @@ fn help_lists_doctor() {
         .stdout(predicate::str::contains(
             "Check rask.kdl and its environment for problems",
         ));
+}
+
+#[test]
+fn mixed_summary_and_errors_come_first() {
+    let d = project(
+        "task a {\n  option x string default=\"a\"\n  option y string default=\"b\"\n  run \"true\"\n}\ntask b { call nope }\n",
+    );
+    let out = rask(d.path()).arg("doctor").assert().code(1);
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(
+        stderr.trim_end().ends_with("1 error, 2 warnings"),
+        "{stderr}"
+    );
+    let error = stderr.find("nope").expect("error listed");
+    let warning = stderr.find("rask::unused_input").expect("warning listed");
+    assert!(error < warning, "{stderr}");
+}
+
+#[test]
+fn syntax_error_exits_one_without_lints() {
+    let d = project("task t {");
+    rask(d.path()).arg("doctor").assert().code(1).stderr(
+        predicate::str::contains("rask::syntax")
+            .and(predicate::str::contains("1 error"))
+            .and(predicate::str::contains("rask::unused_input").not()),
+    );
+}
+
+#[test]
+fn uninstalled_hook_warns_and_exits_zero() {
+    let d = git_project("task t { run \"true\" }\nhook pre-commit {\n  call t\n}\n");
+    rask(d.path())
+        .arg("doctor")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains("rask::hook_not_installed"));
+}
+
+#[cfg(unix)]
+#[test]
+fn unreadable_config_exits_two_like_other_commands() {
+    use std::os::unix::fs::PermissionsExt;
+    let d = project("task t { run \"true\" }\n");
+    let path = d.path().join("rask.kdl");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read_to_string(&path).is_ok() {
+        return; // running as root: permissions do not apply
+    }
+    rask(d.path())
+        .arg("doctor")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("rask::io"));
+    rask(d.path())
+        .arg("t")
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("rask::io"));
 }

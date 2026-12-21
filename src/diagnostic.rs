@@ -1,6 +1,7 @@
 //! Problems found in `rask.kdl` (and around it), and how they are shown.
 
 use std::fmt;
+use std::io::IsTerminal;
 
 use miette::{
     GraphicalReportHandler, GraphicalTheme, LabeledSpan, NamedSource, SourceCode, SourceSpan,
@@ -202,4 +203,9 @@ pub fn render(d: &Diagnostic, color: bool) -> String {
         .render_report(&mut out, d)
         .expect("writing to a String does not fail");
     out
+}
+
+/// Whether diagnostics on stderr should be colored.
+pub fn stderr_color() -> bool {
+    std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none()
 }

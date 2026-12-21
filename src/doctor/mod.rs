@@ -6,7 +6,6 @@ use std::path::Path;
 
 use miette::NamedSource;
 
-use crate::cli::stderr_color;
 use crate::config::{self, Config};
 use crate::diagnostic::{self, Diagnostic, Page, Severity};
 use crate::hooks::{self, HookError, ShimState};
@@ -87,7 +86,7 @@ pub fn hook_diagnostics(
 /// Runs every check on the config at `path` (in project `root`) and prints the findings.
 /// Returns the exit code: 1 if any error was found, 2 if the file cannot be read at all.
 pub fn run(path: &Path, root: &Path) -> i32 {
-    let color = stderr_color();
+    let color = diagnostic::stderr_color();
     let analysis = match config::load_analysis(path) {
         Ok(analysis) => analysis,
         Err(d) => {
