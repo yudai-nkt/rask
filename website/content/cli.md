@@ -1,7 +1,7 @@
 ---
 title: Command line
 linkTitle: CLI
-description: How to run tasks, rask's own options, the JSON task list, git hooks and exit codes.
+description: How to run tasks, rask's own options, the JSON task list, checking rask.kdl, git hooks and exit codes.
 weight: 30
 ---
 
@@ -9,6 +9,7 @@ weight: 30
 rask [OPTIONS] <task> [inputs...]
 rask [OPTIONS] <group> <task> [inputs...]
 rask [OPTIONS] --task <task> [inputs...]
+rask doctor
 rask hook install [--force]
 rask hook run <name>
 ```
@@ -49,7 +50,7 @@ inputs. rask points this out when it sees one in the wrong place.
 |---|---|
 | `--dry-run` | Print the commands the task would run instead of running them. |
 | `--no-interactive` | Never prompt. With no task, print the task list as JSON. |
-| `--task <task> [inputs...]` | Run a task whose name matches a built-in command (`hook`, `help`). Put it last: it takes the rest of the line. |
+| `--task <task> [inputs...]` | Run a task whose name matches a built-in command (`doctor`, `hook`, `help`). Put it last: it takes the rest of the line. |
 | `-h`, `--help` | Print help. |
 | `-V`, `--version` | Print the version. |
 
@@ -128,6 +129,55 @@ Keys are printed in alphabetical order; their order carries no meaning.
     it has none;
   - `required`, `variadic`, `choices` and `desc` as declared.
 
+## Checking rask.kdl
+
+`rask doctor` checks `rask.kdl` without running anything and reports every problem it
+finds at once:
+
+- **Errors**: every mistake that stops rask from loading the file (see
+  [when mistakes are reported](config/index.md#when-mistakes-are-reported)), and the
+  mistakes in hooks that are otherwise found only when the hook runs: a call's input
+  values and the `changed` glob.
+- **Warnings**: things that are probably wrong but do not stop anything:
+  - an input that no `opt`, `pos`, `env`, `if=` or `unless=` uses;
+  - a task or group named like a built-in command, which `rask <name>` does not reach;
+  - a hook that is not installed, whose installed script is out of date or was not
+    written by rask, or a script rask installed for a hook that `rask.kdl` no longer
+    has.
+
+Each problem is shown with its place in the file, a code such as `rask::unused_input`, and
+a link to the reference page of the node:
+
+```console
+$ rask doctor
+rask::unknown_task (https://yudai-nkt.github.io/rask/config/call/)
+
+  × task `lint` calls unknown task `nope`
+   ╭─[/path/to/project/rask.kdl:7:13]
+ 6 │ task fmt { run "cargo fmt" }
+ 7 │ task lint { call nope }
+   ·             ─────┬────
+   ·                  ╰── no such task
+   ╰────
+
+rask::unused_input (https://yudai-nkt.github.io/rask/config/inputs/)
+
+  ⚠ `mode` is declared but never used
+   ╭─[/path/to/project/rask.kdl:3:3]
+ 2 │   flag check
+ 3 │   option mode string default="check"
+   ·   ─────────────────┬────────────────
+   ·                    ╰── never used
+ 4 │   run "shfmt" { opt "-d" if=check }
+   ╰────
+  help: refer to it with (var)mode, or remove it
+
+1 error, 1 warning
+```
+
+The problems and the closing count go to stderr. When there are none, `no problems found`
+goes to stdout. `rask doctor` does not check that the commands of `run` exist.
+
 ## Git hooks
 
 `rask hook install` installs every `hook` in `rask.kdl` into the repository's hooks
@@ -143,8 +193,8 @@ it. Run it again after adding a hook to `rask.kdl`.
 
 | Status | Meaning |
 |---|---|
-| `0` | The task succeeded, or `--dry-run` / `--help` printed its output. |
+| `0` | The task succeeded, or `--dry-run` / `--help` printed its output. `rask doctor`: no errors (warnings may have been printed). |
 | the command's status | A command of the task failed; rask stops there and exits with that command's status. |
-| `1` | `rask hook run`: at least one task of the hook failed. |
+| `1` | `rask hook run`: at least one task of the hook failed. `rask doctor`: at least one error was found. |
 | `2` | rask could not run the task: no `rask.kdl`, an error in it, an unknown task, a wrong or missing input. Also `rask` with no task outside a terminal (after printing the JSON task list). |
 | `130` | The picker or an input prompt was cancelled. |

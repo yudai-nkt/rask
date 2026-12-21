@@ -56,5 +56,10 @@ the node name), its properties (`key=value`), the nodes it may contain, and an e
 
 Mistakes in the file — an unknown node, a reference to an undeclared input, a call to a
 task that does not exist — are reported when rask loads it, before anything runs, with
-the location in the file. The exceptions are in hooks: the input values of a hook's calls
-and its `changed` glob are checked when the hook runs.
+the location in the file. Every mistake is reported at once, not only the first. The
+exceptions are in hooks: the input values of a hook's calls and its `changed` glob are
+checked when the hook runs.
+
+[`rask doctor`](../cli.md#checking-raskkdl) reports all of these, the hook ones included,
+without running anything, along with warnings for things that are probably wrong, such as
+an input nothing uses.

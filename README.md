@@ -10,6 +10,8 @@ A task runner configured in [KDL](https://kdl.dev), for humans and coding agents
   switch and fill in the words of its commands.
 - **Interactive when you forget.** Run `rask` alone in a terminal to pick a task from a
   list; it asks for any input the task needs.
+- **Mistakes caught before running.** `rask doctor` reports every mistake in `rask.kdl`
+  at once, each with its place in the file and a link to the docs.
 - **Tuned for coding agents.** Outside a terminal, rask never prompts: it prints the task
   list as JSON and fails at once on a missing input.
 
