@@ -8,6 +8,9 @@
   {{- with .OutputFormats.Get "markdown" }}
   <link rel="alternate" type="text/markdown" href="{{ .Permalink }}">
   {{- end }}
+  {{- with partialCached "fonts.html" . }}
+  <link rel="preload" href="{{ .Permalink }}" as="font" type="font/woff2" crossorigin>
+  {{- end }}
   <link rel="icon" href="{{ "logo/rask-icon.svg" | absURL }}" type="image/svg+xml">
   {{- with resources.Get "style.css" | minify | fingerprint }}
   <link rel="stylesheet" href="{{ .Permalink }}" integrity="{{ .Data.Integrity }}">
