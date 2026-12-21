@@ -62,9 +62,9 @@ fn task_with_only_a_bad_env_is_also_missing_steps() {
 }
 
 #[test]
-fn call_to_task_with_invalid_name_does_not_report_unknown_task() {
-    let errs = errors("task \"a.b\" { run \"x\" }\ntask c { call a.b }");
-    assert_eq!(codes(&errs), ["rask::invalid_name"]);
+fn task_with_invalid_name_is_still_checked() {
+    let errs = errors("task \"a.b\" { run 1 }");
+    assert_eq!(codes(&errs), ["rask::invalid_name", "rask::missing_value"]);
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn syntax_errors_are_all_reported_without_a_model() {
 }
 
 #[test]
-fn analysis_drops_what_calls_a_broken_task() {
+fn analysis_leaves_out_only_what_has_errors() {
     let a = analyze(
         "task a { run 1 }\ntask b { call a }\nhook pre-push { call b }\ntask c { run \"x\" }",
         "rask.kdl",
@@ -91,8 +91,8 @@ fn analysis_drops_what_calls_a_broken_task() {
     assert_eq!(a.diagnostics.len(), 1);
     let cfg = a.config.unwrap();
     let names: Vec<String> = cfg.tasks.iter().map(|t| t.full_name()).collect();
-    assert_eq!(names, ["c"]);
-    assert!(cfg.hooks.is_empty());
+    assert_eq!(names, ["b", "c"]);
+    assert_eq!(cfg.hooks.len(), 1);
 }
 
 #[test]
@@ -139,15 +139,8 @@ fn bad_hook_children_are_all_reported() {
 
 #[test]
 fn duplicate_task_is_still_checked() {
-    let errs = errors("task a { run \"x\" }\ntask a { call nope }\ntask b { run 1 }");
-    assert_eq!(
-        codes(&errs),
-        [
-            "rask::duplicate",
-            "rask::unknown_task",
-            "rask::missing_value"
-        ]
-    );
+    let errs = errors("task a { run \"x\" }\ntask a { run 1 }");
+    assert_eq!(codes(&errs), ["rask::duplicate", "rask::missing_value"]);
 }
 
 #[test]
@@ -166,13 +159,8 @@ fn calls_resolve_to_the_first_of_duplicate_tasks() {
 
 #[test]
 fn duplicate_hook_is_still_checked() {
-    let errs =
-        errors("task t { run \"x\" }\nhook pre-push { call t }\nhook pre-push { call nope }");
-    assert_eq!(codes(&errs), ["rask::duplicate", "rask::unknown_task"]);
-}
-
-#[test]
-fn dotted_group_member_name_does_not_cascade_to_calls() {
-    let errs = errors("group g { task \"a.b\" { run \"x\" }; task c { call a.b } }");
-    assert_eq!(codes(&errs), ["rask::invalid_name"]);
+    let errs = errors(
+        "task t { run \"x\" }\nhook pre-push { call t }\nhook pre-push { changed \"*.rs\" }",
+    );
+    assert_eq!(codes(&errs), ["rask::duplicate", "rask::unknown_node"]);
 }

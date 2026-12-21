@@ -40,14 +40,9 @@ impl Diagnostic {
         src: &NamedSource<String>,
     ) -> Self {
         Diagnostic {
-            severity,
-            code,
-            message: message.into(),
             span: Some(span),
-            label: String::new(),
-            related: Vec::new(),
-            help: None,
             src: Some(src.clone()),
+            ..Self::spanless(severity, code, message)
         }
     }
 
