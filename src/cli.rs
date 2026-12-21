@@ -7,11 +7,16 @@ use clap::{Parser, Subcommand};
 
 use crate::config::{self, Config, Group, Task};
 use crate::invocation::{self, UsageError};
-use crate::{diagnostic, exec, hooks, interactive, listing, render};
+use crate::{diagnostic, doctor, exec, hooks, interactive, listing, render};
 
 /// Names that `rask <name>` resolves to a built-in command rather than a task
 /// (`help` is clap's automatic help subcommand).
 pub const BUILTINS: &[&str] = &["hook", "help", "doctor"];
+
+/// Whether diagnostics on stderr should be colored.
+pub fn stderr_color() -> bool {
+    std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none()
+}
 
 /// What the binary knows about its surroundings.
 pub struct Env {
@@ -35,7 +40,7 @@ struct Cli {
     /// Never prompt; with no task, print the task list as JSON to stderr
     #[arg(long)]
     no_interactive: bool,
-    /// Run TASK (with its arguments) even if its name matches a built-in command; put it last
+    /// Run TASK (with its arguments) even if its name matches a built-in command (`hook`, `help`, `doctor`); put it last
     #[arg(long, value_name = "TASK", num_args = 1.., allow_hyphen_values = true)]
     task: Option<Vec<String>>,
     #[command(subcommand)]
@@ -49,6 +54,8 @@ enum Command {
         #[command(subcommand)]
         command: HookCommand,
     },
+    /// Check rask.kdl and its environment for problems
+    Doctor,
     /// A task from rask.kdl and its arguments
     #[command(external_subcommand)]
     Task(Vec<String>),
@@ -85,10 +92,14 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         eprintln!("rask: no rask.kdl found in this directory or any parent");
         return 2;
     };
+    if let Some(Command::Doctor) = cli.command {
+        let root = path.parent().unwrap_or(Path::new("."));
+        return doctor::run(&path, root);
+    }
     let config = match config::load(&path) {
         Ok(config) => config,
         Err(diags) => {
-            let color = std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none();
+            let color = stderr_color();
             for (i, d) in diags.iter().enumerate() {
                 if i > 0 {
                     eprintln!();
@@ -103,6 +114,7 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
 
     let words = match (cli.task, cli.command) {
         (Some(words), _) | (None, Some(Command::Task(words))) => words,
+        (None, Some(Command::Doctor)) => unreachable!("handled before loading the config"),
         (None, Some(Command::Hook { command })) => {
             warn_if_shadowed(&config, "hook");
             return report(match command {
