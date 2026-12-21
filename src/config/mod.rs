@@ -4,7 +4,7 @@ mod parse;
 
 use std::path::{Path, PathBuf};
 
-use miette::NamedSource;
+use miette::{NamedSource, SourceSpan};
 
 use crate::diagnostic::{Diagnostic, Page, Severity};
 
@@ -54,6 +54,8 @@ impl Config {
 pub struct Group {
     pub name: String,
     pub desc: Option<String>,
+    /// The `group` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone)]
@@ -68,6 +70,8 @@ pub struct Task {
     pub envs: Vec<EnvVar>,
     /// `run` and `call` children, in written order.
     pub steps: Vec<Step>,
+    /// The `task` node.
+    pub span: SourceSpan,
 }
 
 /// What a task does, one child at a time.
@@ -166,6 +170,8 @@ pub struct Input {
     pub desc: Option<String>,
     /// `None` if and only if `kind` is [`InputKind::Flag`].
     pub spec: Option<ValueSpec>,
+    /// The `flag`, `option` or `arg` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone)]
@@ -224,6 +230,10 @@ pub struct Hook {
     pub tasks: Vec<TaskCall>,
     /// Glob; the hook is skipped when no staged file matches it.
     pub changed: Option<String>,
+    /// The `changed` value; `Some` if and only if `changed` is.
+    pub changed_span: Option<SourceSpan>,
+    /// The `hook` node.
+    pub span: SourceSpan,
 }
 
 /// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
@@ -233,6 +243,8 @@ pub struct TaskCall {
     pub task: String,
     pub args: Vec<String>,
     pub props: Vec<(String, CallValue)>,
+    /// The `call` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

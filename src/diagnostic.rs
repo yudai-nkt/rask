@@ -66,6 +66,28 @@ pub struct Diagnostic {
 }
 
 impl Diagnostic {
+    /// A problem at `span` in `src`, linking to `page`.
+    pub fn at(
+        severity: Severity,
+        page: Page,
+        code: &'static str,
+        message: impl Into<String>,
+        span: SourceSpan,
+        src: &NamedSource<String>,
+    ) -> Self {
+        Diagnostic {
+            severity,
+            code,
+            message: message.into(),
+            span: Some(span),
+            label: String::new(),
+            related: Vec::new(),
+            help: None,
+            url: Some(page.url()),
+            src: Some(src.clone()),
+        }
+    }
+
     /// Sets the text of the primary label.
     pub fn label(mut self, text: impl Into<String>) -> Self {
         self.label = text.into();

@@ -146,17 +146,7 @@ impl Cx {
         message: impl Into<String>,
         span: SourceSpan,
     ) -> Diagnostic {
-        Diagnostic {
-            severity: Severity::Error,
-            code,
-            message: message.into(),
-            span: Some(span),
-            label: String::new(),
-            related: Vec::new(),
-            help: None,
-            url: Some(page.url()),
-            src: Some(self.src.clone()),
-        }
+        Diagnostic::at(Severity::Error, page, code, message, span, &self.src)
     }
 
     /// Checks every node, reporting each error, and returns the tasks, groups and hooks that
@@ -363,6 +353,7 @@ impl Cx {
         let group = Group {
             desc: desc.clone().flatten(),
             name,
+            span: node.span(),
         };
         // A non-task child failed; failed tasks fail only themselves.
         let mut child_failed = false;
@@ -606,6 +597,7 @@ impl Cx {
         let mut tasks = Vec::new();
         let mut calls = Vec::new();
         let mut changed = None;
+        let mut changed_span = None;
         for child in children(node) {
             let result = match child.name().value() {
                 "call" => self.call(child).map(|call| {
@@ -613,7 +605,14 @@ impl Cx {
                     calls.push(CallSite::new(child));
                 }),
                 "task" => Err(self.task_as_call(child, "hook")),
-                "changed" => self.changed(child, &name).map(|glob| changed = Some(glob)),
+                "changed" => self.changed(child, &name).map(|glob| {
+                    changed = Some(glob);
+                    changed_span = child
+                        .entries()
+                        .iter()
+                        .find(|e| e.name().is_none())
+                        .map(|e| e.span());
+                }),
                 other => Err(self
                     .err(
                         Page::Hook,
@@ -631,6 +630,8 @@ impl Cx {
                 parallel: parallel.unwrap_or(false),
                 tasks,
                 changed,
+                changed_span,
+                span: node.span(),
             },
             node,
             calls,
@@ -755,7 +756,12 @@ impl Cx {
                 }
             }
         }
-        Ok(TaskCall { task, args, props })
+        Ok(TaskCall {
+            task,
+            args,
+            props,
+            span: node.span(),
+        })
     }
 
     /// A call's properties must name the task's flags (with booleans) or options (with values).
@@ -926,6 +932,7 @@ impl Cx {
             inputs: Vec::new(),
             envs: Vec::new(),
             steps: Vec::new(),
+            span: node.span(),
         };
         let mut calls = Vec::new();
         // Every input and env name, with the node that first claimed it, failed or not.
@@ -1176,6 +1183,7 @@ impl Cx {
                 name,
                 desc,
                 spec: None,
+                span: node.span(),
             });
         }
 
@@ -1282,6 +1290,7 @@ impl Cx {
             kind,
             name,
             desc,
+            span: node.span(),
             spec: Some(ValueSpec {
                 ty,
                 default,

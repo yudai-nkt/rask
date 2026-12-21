@@ -11,7 +11,7 @@ use crate::{diagnostic, exec, hooks, interactive, listing, render};
 
 /// Names that `rask <name>` resolves to a built-in command rather than a task
 /// (`help` is clap's automatic help subcommand).
-pub const BUILTINS: &[&str] = &["hook", "help"];
+pub const BUILTINS: &[&str] = &["hook", "help", "doctor"];
 
 /// What the binary knows about its surroundings.
 pub struct Env {
