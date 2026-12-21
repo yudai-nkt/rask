@@ -134,3 +134,75 @@ fn missing_outdated_and_foreign_are_warnings_on_the_hook() {
         "the installed `pre-commit` hook is out of date"
     );
 }
+
+#[test]
+fn unreadable_hook_is_unchecked_not_clean() {
+    let p = git_project(KDL);
+    let a = config(KDL);
+    // A directory where the hook file should be: reading it is an IO error, not "missing".
+    std::fs::create_dir(p.path().join(".git/hooks/pre-commit")).unwrap();
+    let d = hook_diagnostics(a.config.as_ref().unwrap(), &a.hook_names, &a.src, p.path());
+    assert_eq!(d.len(), 1);
+    assert_eq!(d[0].code, "rask::hooks_unchecked");
+    assert!(d[0].message.starts_with("could not check git hooks: "));
+    assert!(d[0].span.is_none());
+}
+
+#[test]
+fn non_utf8_hook_is_foreign() {
+    let p = git_project(KDL);
+    let c = config(KDL).config.unwrap();
+    std::fs::write(p.path().join(".git/hooks/pre-commit"), [0xff, 0xfe, 0x00]).unwrap();
+    let s = hooks::install_status(&c, p.path()).unwrap();
+    assert_eq!(s[0].2, ShimState::Foreign);
+}
+
+#[test]
+fn status_follows_core_hooks_path() {
+    let p = git_project(KDL);
+    let c = config(KDL).config.unwrap();
+    let ok = std::process::Command::new("git")
+        .args(["config", "core.hooksPath", "custom-hooks"])
+        .current_dir(p.path())
+        .status()
+        .unwrap();
+    assert!(ok.success());
+    hooks::install(&c, p.path(), false).unwrap();
+    assert!(p.path().join("custom-hooks/pre-commit").exists());
+    assert_eq!(
+        hooks::install_status(&c, p.path()).unwrap()[0].2,
+        ShimState::Current
+    );
+    // Leftover scan uses the same directory.
+    std::fs::write(
+        p.path().join("custom-hooks/pre-push"),
+        "#!/bin/sh\n# installed by rask\nexec rask hook run pre-push \"$@\"\n",
+    )
+    .unwrap();
+    let s = hooks::install_status(&c, p.path()).unwrap();
+    assert!(
+        s.iter()
+            .any(|(n, _, st)| n == "pre-push" && *st == ShimState::Leftover)
+    );
+}
+
+#[test]
+fn subdirectory_config_shim_is_current_then_outdated() {
+    let p = git_project("");
+    let sub = p.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    std::fs::write(sub.join("rask.kdl"), KDL).unwrap();
+    let c = config(KDL).config.unwrap();
+    let path = hooks::install(&c, &sub, false).unwrap().remove(0);
+    let text = std::fs::read_to_string(&path).unwrap();
+    assert!(text.contains("cd sub || exit 1\n"), "{text}");
+    assert_eq!(
+        hooks::install_status(&c, &sub).unwrap()[0].2,
+        ShimState::Current
+    );
+    std::fs::write(&path, text.replace("cd sub || exit 1\n", "")).unwrap();
+    assert_eq!(
+        hooks::install_status(&c, &sub).unwrap()[0].2,
+        ShimState::Outdated
+    );
+}

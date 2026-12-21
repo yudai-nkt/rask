@@ -77,6 +77,11 @@ fn hook_path(root: &Path, name: &str) -> Result<PathBuf, HookError> {
     })
 }
 
+/// Directory git keeps hooks in, honoring `core.hooksPath` and worktrees.
+fn hooks_dir(root: &Path) -> Result<PathBuf, HookError> {
+    hook_path(root, "").map(|p| p.components().collect())
+}
+
 /// Writes a shim for every hook in `config`; returns the paths written.
 pub fn install(config: &Config, root: &Path, force: bool) -> Result<Vec<PathBuf>, HookError> {
     let io = |e: std::io::Error| HookError::Io(e.to_string());
@@ -128,15 +133,18 @@ pub fn install_status(
     for hook in &config.hooks {
         let path = hook_path(root, &hook.name)?;
         let state = match std::fs::read_to_string(&path) {
-            Err(_) => ShimState::Missing,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => ShimState::Missing,
+            Err(e) if e.kind() == std::io::ErrorKind::InvalidData => ShimState::Foreign,
+            Err(e) => return Err(HookError::Io(format!("{}: {e}", path.display()))),
             Ok(text) if !text.lines().any(|l| l == MARKER) => ShimState::Foreign,
             Ok(text) if text != shim(&hook.name, &config_dir) => ShimState::Outdated,
             Ok(_) => ShimState::Current,
         };
         out.push((hook.name.clone(), path, state));
     }
+    let dir = hooks_dir(root)?;
     for name in GIT_HOOKS.iter().filter(|n| config.hook(n).is_none()) {
-        let path = hook_path(root, name)?;
+        let path = dir.join(name);
         if let Ok(text) = std::fs::read_to_string(&path)
             && text.lines().any(|l| l == MARKER)
         {

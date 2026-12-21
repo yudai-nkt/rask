@@ -88,6 +88,26 @@ impl Diagnostic {
         }
     }
 
+    /// A problem outside `rask.kdl`, linking to `page`; the message names where it is.
+    pub fn spanless(
+        severity: Severity,
+        page: Page,
+        code: &'static str,
+        message: impl Into<String>,
+    ) -> Self {
+        Diagnostic {
+            severity,
+            code,
+            message: message.into(),
+            span: None,
+            label: String::new(),
+            related: Vec::new(),
+            help: None,
+            url: Some(page.url()),
+            src: None,
+        }
+    }
+
     /// Sets the text of the primary label.
     pub fn label(mut self, text: impl Into<String>) -> Self {
         self.label = text.into();

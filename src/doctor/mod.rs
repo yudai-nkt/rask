@@ -24,21 +24,23 @@ pub fn hook_diagnostics(
     let status = match hooks::install_status(config, root) {
         Ok(status) => status,
         Err(HookError::NotGitRepo) if !config.hooks.is_empty() => {
-            return vec![Diagnostic {
-                severity: Severity::Warning,
-                code: "rask::hooks_outside_git",
-                message: "rask.kdl declares hooks, but this is not a git repository, so they \
-                          cannot be installed"
-                    .into(),
-                span: None,
-                label: String::new(),
-                related: Vec::new(),
-                help: None,
-                url: Some(Page::CliHooks.url()),
-                src: None,
-            }];
+            return vec![Diagnostic::spanless(
+                Severity::Warning,
+                Page::CliHooks,
+                "rask::hooks_outside_git",
+                "rask.kdl declares hooks, but this is not a git repository, so they cannot be \
+                 installed",
+            )];
         }
-        Err(_) => return Vec::new(),
+        Err(HookError::NotGitRepo) => return Vec::new(),
+        Err(e) => {
+            return vec![Diagnostic::spanless(
+                Severity::Warning,
+                Page::CliHooks,
+                "rask::hooks_unchecked",
+                format!("could not check git hooks: {e}"),
+            )];
+        }
     };
     let mut out = Vec::new();
     for (name, path, state) in status {
@@ -64,20 +66,18 @@ pub fn hook_diagnostics(
                 "run `rask hook install --force` to replace it".into(),
             )),
             ShimState::Leftover if hook_names.contains(&name) => {}
-            ShimState::Leftover => out.push(Diagnostic {
-                severity: Severity::Warning,
-                code: "rask::hook_leftover",
-                message: format!(
-                    "`{}` was installed by rask but rask.kdl has no `hook {name}`",
-                    path.display()
-                ),
-                span: None,
-                label: String::new(),
-                related: Vec::new(),
-                help: Some("delete the file".into()),
-                url: Some(Page::CliHooks.url()),
-                src: None,
-            }),
+            ShimState::Leftover => out.push(
+                Diagnostic::spanless(
+                    Severity::Warning,
+                    Page::CliHooks,
+                    "rask::hook_leftover",
+                    format!(
+                        "`{}` was installed by rask but rask.kdl has no `hook {name}`",
+                        path.display()
+                    ),
+                )
+                .help("delete the file"),
+            ),
         }
     }
     out
