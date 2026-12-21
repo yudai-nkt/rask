@@ -1,5 +1,6 @@
 ---
 title: Command line
+linkTitle: CLI
 description: How to run tasks, rask's own options, the JSON task list, git hooks and exit codes.
 weight: 30
 ---
@@ -136,7 +137,7 @@ it. Install refuses to overwrite a hook that rask did not write; `--force` overw
 it. Run it again after adding a hook to `rask.kdl`.
 
 `rask hook run <name>` runs a hook by hand, the same way git does. See
-[hook](config.md#hook) for what a hook does.
+[hook](config/hook.md) for what a hook does.
 
 ## Exit status
 

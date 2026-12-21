@@ -2,7 +2,7 @@
 baseURL = "https://yudai-nkt.github.io/rask/"
 title = "rask"
 locale = "en"
-disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
+disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 
 [params]
   description = "A task runner configured in KDL, for humans and coding agents."
@@ -10,9 +10,10 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
 [markup.highlight]
   noClasses = false
 
-# Content links point at source files (e.g. `[the reference](config.md)`): the embedded
-# hook turns them into page URLs in HTML, and they stay valid in the Markdown copies,
-# which all sit at the site root.
+# Content links point at source files (e.g. `[run](config/run.md)`): the embedded hook
+# turns them into page URLs in HTML, and they stay valid in the Markdown copies, which
+# mirror the content tree. A section's copy is its index.md, so link to a section as
+# `config/index.md`, not `config/_index.md`.
 [markup.goldmark.renderHooks.link]
   useEmbedded = "always"
 
@@ -26,7 +27,8 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
   target = "static/logo"
 
 # Outputs for coding agents: /llms.txt, /llms-full.txt, and a Markdown copy of each page
-# at its URL plus `.md` (e.g. /config.md for /config/).
+# at its URL plus `.md` (e.g. /config/run.md for /config/run/), or of a section at
+# index.md (/config/index.md for /config/).
 [mediaTypes."text/markdown"]
   suffixes = ["md"]
 
@@ -50,4 +52,63 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap", "section"]
 
 [outputs]
   home = ["html", "markdown", "llms", "llmsfull"]
+  section = ["html", "markdown"]
   page = ["html", "markdown"]
+
+# The header nav, and the order of the pages in llms.txt and llms-full.txt. An entry with
+# children is a dropdown; entries without a name take the page's link title.
+[[menus.main]]
+  identifier = "guide"
+  name = "Guide"
+  weight = 10
+[[menus.main]]
+  parent = "guide"
+  pageRef = "/getting-started"
+  weight = 10
+[[menus.main]]
+  parent = "guide"
+  pageRef = "/recipes"
+  weight = 20
+[[menus.main]]
+  parent = "guide"
+  pageRef = "/why-kdl"
+  weight = 30
+[[menus.main]]
+  identifier = "config"
+  name = "Configuration"
+  weight = 20
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config"
+  weight = 10
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/task"
+  weight = 20
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/inputs"
+  weight = 30
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/run"
+  weight = 40
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/env"
+  weight = 50
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/call"
+  weight = 60
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/group"
+  weight = 70
+[[menus.main]]
+  parent = "config"
+  pageRef = "/config/hook"
+  weight = 80
+[[menus.main]]
+  pageRef = "/cli"
+  weight = 30

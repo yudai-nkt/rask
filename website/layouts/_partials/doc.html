@@ -1,0 +1,23 @@
+{{- /* A documentation page: in the Configuration section, with a breadcrumb and links to the
+   previous and next pages of the section. */ -}}
+{{- $section := "" }}
+{{- with .FirstSection }}{{ if not .IsHome }}{{ $section = . }}{{ end }}{{ end }}
+{{- with $section }}{{ if ne . $ }}
+<p class="breadcrumb"><a href="{{ .RelPermalink }}">{{ .Title }}</a> <span aria-hidden="true">›</span> {{ $.LinkTitle }}</p>
+{{- end }}{{ end }}
+<h1>{{ .Title }}</h1>
+{{ .Content }}
+{{- with $section }}
+{{- $pages := slice . | append .Pages.ByWeight }}
+{{- $prev := false }}{{ $next := false }}
+{{- range $i, $p := $pages }}
+  {{- if eq $p $ }}
+    {{- if gt $i 0 }}{{ $prev = index $pages (sub $i 1) }}{{ end }}
+    {{- if lt (add $i 1) (len $pages) }}{{ $next = index $pages (add $i 1) }}{{ end }}
+  {{- end }}
+{{- end }}
+<nav class="pager" aria-label="{{ .Title }} pages">
+  {{- with $prev }}<a class="pager-prev" href="{{ .RelPermalink }}" rel="prev"><span aria-hidden="true">‹</span> {{ .LinkTitle }}</a>{{ end }}
+  {{- with $next }}<a class="pager-next" href="{{ .RelPermalink }}" rel="next">{{ .LinkTitle }} <span aria-hidden="true">›</span></a>{{ end }}
+</nav>
+{{- end }}

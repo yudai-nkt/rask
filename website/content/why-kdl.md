@@ -162,4 +162,4 @@ What the comparison shows:
 
 TOML and YAML are more widely known, and their editor support is broader. rask makes up
 for that with its error messages: a mistake in `rask.kdl` is reported with its location
-before anything runs (see [Configuration](config.md)).
+before anything runs (see [Configuration](config/index.md)).

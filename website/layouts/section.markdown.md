@@ -1,0 +1,3 @@
+# {{ .Title }}
+
+{{ .RawContent | strings.TrimSpace }}
