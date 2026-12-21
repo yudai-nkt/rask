@@ -37,10 +37,10 @@ pub fn analyze(source: &str, file_name: &str) -> Analysis {
         src: NamedSource::new(file_name, source.to_string()),
         errors: RefCell::new(Vec::new()),
     };
-    let (config, hook_names) = match source.parse::<KdlDocument>() {
+    let (config, hooks) = match source.parse::<KdlDocument>() {
         Ok(doc) => {
-            let (config, names) = cx.document(&doc);
-            (Some(config), names)
+            let (config, hooks) = cx.document(&doc);
+            (Some(config), hooks)
         }
         Err(e) => {
             for d in cx.syntax_errors(&e) {
@@ -51,9 +51,15 @@ pub fn analyze(source: &str, file_name: &str) -> Analysis {
     };
     let mut diagnostics = cx.errors.into_inner();
     diagnostic::sort(&mut diagnostics);
+    let hook_names = hooks.iter().map(|h| h.name.clone()).collect();
+    let changed_globs = hooks
+        .into_iter()
+        .filter_map(|h| Some((h.changed?, h.changed_span?)))
+        .collect();
     Analysis {
         config,
         hook_names,
+        changed_globs,
         diagnostics,
         src: cx.src,
     }
@@ -107,6 +113,8 @@ impl<'a> CallSite<'a> {
 struct ParsedGroup<'a> {
     group: Group,
     members: Vec<ParsedTask<'a>>,
+    /// Member names reported as invalid (they contain `.`).
+    invalid_names: Vec<String>,
     /// No error in the group node itself or its non-task children.
     ok: bool,
 }
@@ -155,22 +163,23 @@ impl Cx {
     }
 
     /// Checks every node, reporting each error, and returns the tasks, groups and hooks that
-    /// have no error and call only such tasks.
-    fn document(&self, doc: &KdlDocument) -> (Config, Vec<String>) {
+    /// have no error and call only such tasks, along with every hook whose name parsed.
+    fn document(&self, doc: &KdlDocument) -> (Config, Vec<Hook>) {
         let mut tasks: Vec<ParsedTask> = Vec::new();
         // Each with whether it is free of errors.
         let mut groups: Vec<(Group, bool)> = Vec::new();
         let mut hooks: Vec<ParsedHook> = Vec::new();
         // Names of top-level tasks and groups, which share one namespace, with their nodes.
         let mut top_level: Vec<(String, &KdlNode)> = Vec::new();
-        // Task names that were reported as invalid: calls to them raise nothing further.
-        let mut invalid_names: Vec<String> = Vec::new();
+        // Task names that were reported as invalid, with the group they were written in
+        // (`None` at top level): calls to them from there raise nothing further.
+        let mut invalid_names: Vec<(Option<String>, String)> = Vec::new();
         for node in doc.nodes() {
             match node.name().value() {
                 "task" => {
                     let Some(task) = self.task(node, None) else {
                         let name = self.name_arg(node, Page::Task).ok();
-                        invalid_names.extend(name.filter(|n| n.contains('.')));
+                        invalid_names.extend(name.filter(|n| n.contains('.')).map(|n| (None, n)));
                         continue;
                     };
                     let name = task.task.name.clone();
@@ -214,6 +223,9 @@ impl Cx {
                         continue;
                     }
                     top_level.push((name.clone(), node));
+                    let scope = Some(name.clone());
+                    invalid_names
+                        .extend(group.invalid_names.into_iter().map(|n| (scope.clone(), n)));
                     // In a group with an error, its tasks count as failed too.
                     for mut member in group.members {
                         member.ok &= group.ok;
@@ -321,7 +333,7 @@ impl Cx {
             .filter(|(g, ok)| *ok && tasks.iter().any(|t| t.group.as_ref() == Some(&g.name)))
             .map(|(g, _)| g)
             .collect();
-        let hook_names = hooks.iter().map(|h| h.hook.name.clone()).collect();
+        let parsed: Vec<Hook> = hooks.iter().map(|h| h.hook.clone()).collect();
         let hooks = hooks
             .into_iter()
             .filter(|h| {
@@ -338,7 +350,7 @@ impl Cx {
             groups,
             hooks,
         };
-        (config, hook_names)
+        (config, parsed)
     }
 
     /// `group <name> { task ... }`: `None` (after reporting) when its name is not usable.
@@ -365,12 +377,15 @@ impl Cx {
         // A non-task child failed; failed tasks fail only themselves.
         let mut child_failed = false;
         let mut members: Vec<ParsedTask> = Vec::new();
+        let mut invalid_names = Vec::new();
         let mut wrote_task = false;
         for child in children(node) {
             match child.name().value() {
                 "task" => {
                     wrote_task = true;
                     let Some(task) = self.task(child, Some(&group.name)) else {
+                        let name = self.name_arg(child, Page::Task).ok();
+                        invalid_names.extend(name.filter(|n| n.contains('.')));
                         continue;
                     };
                     if let Some(first) = members.iter().find(|t| t.task.name == task.task.name) {
@@ -438,20 +453,25 @@ impl Cx {
         Some(ParsedGroup {
             group,
             members,
+            invalid_names,
             ok: desc.is_some() && !child_failed,
         })
     }
 
     /// Rewrites every call's name to the callee's full name, resolved from the caller's group.
     /// Every task whose name parsed is a callee, with or without errors; calls to
-    /// `invalid_names` are left unresolved without an error.
+    /// `invalid_names` from the group they were written in are left unresolved without an
+    /// error.
     fn resolve_calls(
         &self,
         tasks: &mut [ParsedTask],
         hooks: &mut [ParsedHook],
         groups: &[Group],
-        invalid_names: &[String],
+        invalid_names: &[(Option<String>, String)],
     ) {
+        let invalid = |group: &Option<String>, name: &str| {
+            invalid_names.iter().any(|(g, n)| g == group && n == name)
+        };
         let lookup = Config {
             tasks: registered(tasks),
             groups: groups.to_vec(),
@@ -460,7 +480,7 @@ impl Cx {
         for hook in hooks {
             let caller = format!("hook `{}` refers to", hook.hook.name);
             for (call, site) in hook.hook.tasks.iter_mut().zip(&mut hook.calls) {
-                if invalid_names.contains(&call.task) {
+                if invalid(&None, &call.task) {
                     continue;
                 }
                 match self.resolve(&lookup, None, &caller, call, site.node) {
@@ -483,7 +503,7 @@ impl Cx {
                 Step::Run(_) => None,
             });
             for (call, site) in calls.zip(&mut task.calls) {
-                if group.is_none() && invalid_names.contains(&call.task) {
+                if invalid(&group, &call.task) {
                     continue;
                 }
                 match self.resolve(&lookup, group.as_deref(), &caller, call, site.node) {

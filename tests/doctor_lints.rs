@@ -6,7 +6,7 @@ use rask::doctor::lints::lint;
 fn lint_src(s: &str) -> Vec<Diagnostic> {
     let a = analyze(s, "rask.kdl");
     assert!(a.diagnostics.is_empty(), "{:?}", a.diagnostics);
-    lint(&a.config.unwrap(), &a.src)
+    lint(&a)
 }
 
 fn codes(d: &[Diagnostic]) -> Vec<&'static str> {
@@ -102,4 +102,13 @@ fn spec_example_warns_only_about_mode() {
     assert_eq!(codes(&d), ["rask::unused_input"]);
     let span = d[0].span.unwrap();
     assert!(common::SPEC_EXAMPLE[span.offset()..].starts_with("option mode"));
+}
+
+#[test]
+fn invalid_glob_in_hook_with_other_errors_is_still_linted() {
+    let src = "task a { run \"x\" }\nhook pre-commit { call a; changed \"a/{b\"; nope }";
+    let a = analyze(src, "rask.kdl");
+    assert_eq!(codes(&a.diagnostics), ["rask::unknown_node"]);
+    assert!(a.config.as_ref().unwrap().hooks.is_empty());
+    assert_eq!(codes(&lint(&a)), ["rask::invalid_glob"]);
 }

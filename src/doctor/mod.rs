@@ -13,8 +13,8 @@ use crate::hooks::{self, HookError, ShimState};
 const INSTALL_HELP: &str = "run `rask hook install`";
 
 /// Warnings about the git hook files for the hooks in `config`. `hook_names` are all hooks
-/// written in `rask.kdl`, including those dropped from `config` for errors, so their shims are
-/// not reported as leftovers.
+/// written in `rask.kdl`, including those dropped from `config` for errors: their shims are
+/// not reported as leftovers, and they count as declared hooks outside a git repository.
 pub fn hook_diagnostics(
     config: &Config,
     hook_names: &[String],
@@ -23,7 +23,7 @@ pub fn hook_diagnostics(
 ) -> Vec<Diagnostic> {
     let status = match hooks::install_status(config, root) {
         Ok(status) => status,
-        Err(HookError::NotGitRepo) if !config.hooks.is_empty() => {
+        Err(HookError::NotGitRepo) if !hook_names.is_empty() => {
             return vec![Diagnostic::spanless(
                 Severity::Warning,
                 Page::CliHooks,
@@ -44,25 +44,31 @@ pub fn hook_diagnostics(
     };
     let mut out = Vec::new();
     for (name, path, state) in status {
-        let warn = |code, message: String, help: String| {
+        let warn = |code, message: String, label: &str, help: String| {
             let span = config.hook(&name).expect("hook in config").span;
-            Diagnostic::at(Severity::Warning, Page::CliHooks, code, message, span, src).help(help)
+            Diagnostic::at(Severity::Warning, Page::CliHooks, code, message, span, src)
+                .label(label)
+                .help(help)
         };
+        let shown = shown(&path, root);
         match state {
             ShimState::Current => {}
             ShimState::Missing => out.push(warn(
                 "rask::hook_not_installed",
                 format!("hook `{name}` is not installed"),
+                "not installed",
                 INSTALL_HELP.into(),
             )),
             ShimState::Outdated => out.push(warn(
                 "rask::hook_outdated",
                 format!("the installed `{name}` hook is out of date"),
+                "out of date",
                 INSTALL_HELP.into(),
             )),
             ShimState::Foreign => out.push(warn(
                 "rask::hook_foreign",
-                format!("`{}` was not installed by rask", path.display()),
+                format!("`{shown}` was not installed by rask"),
+                "another script is installed",
                 "run `rask hook install --force` to replace it".into(),
             )),
             ShimState::Leftover if hook_names.contains(&name) => {}
@@ -71,16 +77,21 @@ pub fn hook_diagnostics(
                     Severity::Warning,
                     Page::CliHooks,
                     "rask::hook_leftover",
-                    format!(
-                        "`{}` was installed by rask but rask.kdl has no `hook {name}`",
-                        path.display()
-                    ),
+                    format!("`{shown}` was installed by rask but rask.kdl has no `hook {name}`"),
                 )
                 .help("delete the file"),
             ),
         }
     }
     out
+}
+
+/// `path` relative to the project `root` when it is under it (`.git/hooks/pre-push`).
+fn shown(path: &Path, root: &Path) -> String {
+    path.strip_prefix(root)
+        .unwrap_or(path)
+        .display()
+        .to_string()
 }
 
 /// Runs every check on the config at `path` (in project `root`) and prints the findings.
@@ -94,9 +105,10 @@ pub fn run(path: &Path, root: &Path) -> i32 {
             return 2;
         }
     };
+    let lints = lints::lint(&analysis);
     let mut diags = analysis.diagnostics;
+    diags.extend(lints);
     if let Some(config) = &analysis.config {
-        diags.extend(lints::lint(config, &analysis.src));
         diags.extend(hook_diagnostics(
             config,
             &analysis.hook_names,

@@ -145,3 +145,26 @@ fn repeated_condition_points_at_the_first_one() {
         assert_eq!(d.related[0].1, "first defined here", "{src}");
     }
 }
+
+#[test]
+fn render_does_not_wrap_long_messages() {
+    // Longer than miette's default width (200 columns), which would split it.
+    let path = format!(
+        "/{}.git/hooks/pre-push",
+        "deeply/nested/project/".repeat(10)
+    );
+    let d = Diagnostic {
+        severity: Severity::Warning,
+        code: "rask::hook_leftover",
+        message: format!("`{path}` was installed by rask but rask.kdl has no `hook pre-push`"),
+        span: None,
+        label: String::new(),
+        related: vec![],
+        help: None,
+        url: None,
+        src: None,
+    };
+    let text = render(&d, false);
+    assert!(text.contains(&path), "{text}");
+    assert!(text.contains("`hook pre-push`"), "{text}");
+}

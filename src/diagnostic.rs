@@ -200,6 +200,8 @@ pub fn render(d: &Diagnostic, color: bool) -> String {
     let mut out = String::new();
     GraphicalReportHandler::new_themed(theme)
         .with_links(false)
+        // Wrapping splits paths and words such as `pre-push` across lines.
+        .with_wrap_lines(false)
         .render_report(&mut out, d)
         .expect("writing to a String does not fail");
     out
@@ -207,5 +209,28 @@ pub fn render(d: &Diagnostic, color: bool) -> String {
 
 /// Whether diagnostics on stderr should be colored.
 pub fn stderr_color() -> bool {
-    std::io::stderr().is_terminal() && std::env::var_os("NO_COLOR").is_none()
+    use_color(
+        std::io::stderr().is_terminal(),
+        std::env::var_os("NO_COLOR").as_deref(),
+    )
+}
+
+/// Whether to color output to a terminal (or not), given the value of `NO_COLOR`.
+fn use_color(terminal: bool, no_color: Option<&std::ffi::OsStr>) -> bool {
+    // no-color.org: an empty `NO_COLOR` does not disable color.
+    terminal && no_color.is_none_or(|v| v.is_empty())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::use_color;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn no_color_counts_only_when_non_empty() {
+        assert!(use_color(true, None));
+        assert!(use_color(true, Some(OsStr::new(""))));
+        assert!(!use_color(true, Some(OsStr::new("1"))));
+        assert!(!use_color(false, None));
+    }
 }

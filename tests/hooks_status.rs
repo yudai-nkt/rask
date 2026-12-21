@@ -206,3 +206,56 @@ fn subdirectory_config_shim_is_current_then_outdated() {
         ShimState::Outdated
     );
 }
+
+#[test]
+fn outside_git_with_only_broken_hook_still_warns() {
+    let src = "task t { run \"x\" }\nhook pre-commit { call nope }\n";
+    let p = project(src);
+    let a = analyze(src, "rask.kdl");
+    assert!(a.config.as_ref().unwrap().hooks.is_empty());
+    let d = hook_diagnostics(a.config.as_ref().unwrap(), &a.hook_names, &a.src, p.path());
+    let codes: Vec<_> = d.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["rask::hooks_outside_git"]);
+}
+
+#[test]
+fn hook_warnings_have_labels() {
+    let p = git_project(KDL);
+    let a = config(KDL);
+    let c = a.config.as_ref().unwrap();
+    let d = hook_diagnostics(c, &a.hook_names, &a.src, p.path());
+    assert_eq!(d[0].label, "not installed");
+    let path = p.path().join(".git/hooks/pre-commit");
+    std::fs::write(&path, "#!/bin/sh\necho mine\n").unwrap();
+    let d = hook_diagnostics(c, &a.hook_names, &a.src, p.path());
+    assert_eq!(d[0].label, "another script is installed");
+    hooks::install(c, p.path(), true).unwrap();
+    let mut text = std::fs::read_to_string(&path).unwrap();
+    text.push_str("echo extra\n");
+    std::fs::write(&path, text).unwrap();
+    let d = hook_diagnostics(c, &a.hook_names, &a.src, p.path());
+    assert_eq!(d[0].label, "out of date");
+}
+
+#[test]
+fn unreadable_leftover_candidate_is_unchecked() {
+    let p = git_project(KDL);
+    let a = config(KDL);
+    let c = a.config.as_ref().unwrap();
+    hooks::install(c, p.path(), false).unwrap();
+    // A directory at a hook name the config does not declare: it cannot be read.
+    std::fs::create_dir(p.path().join(".git/hooks/pre-push")).unwrap();
+    let d = hook_diagnostics(c, &a.hook_names, &a.src, p.path());
+    let codes: Vec<_> = d.iter().map(|d| d.code).collect();
+    assert_eq!(codes, ["rask::hooks_unchecked"]);
+}
+
+#[test]
+fn non_utf8_leftover_candidate_is_skipped() {
+    let p = git_project(KDL);
+    let a = config(KDL);
+    let c = a.config.as_ref().unwrap();
+    hooks::install(c, p.path(), false).unwrap();
+    std::fs::write(p.path().join(".git/hooks/pre-push"), [0xff, 0xfe, 0x00]).unwrap();
+    assert!(hook_diagnostics(c, &a.hook_names, &a.src, p.path()).is_empty());
+}

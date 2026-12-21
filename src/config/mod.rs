@@ -302,6 +302,9 @@ pub struct Analysis {
     pub config: Option<Config>,
     /// Every top-level `hook` whose name parsed, including those dropped from `config`.
     pub hook_names: Vec<String>,
+    /// The `changed` glob of every hook in `hook_names` that has one, with the span of its
+    /// value, including those dropped from `config`.
+    pub changed_globs: Vec<(String, SourceSpan)>,
     /// Every error, in source order.
     pub diagnostics: Vec<Diagnostic>,
     pub src: NamedSource<String>,

@@ -156,3 +156,34 @@ fn unreadable_config_exits_two_like_other_commands() {
         .code(2)
         .stderr(predicate::str::contains("rask::io"));
 }
+
+#[test]
+fn invalid_glob_is_reported_with_other_hook_errors() {
+    let d =
+        project("task a { run \"true\" }\nhook pre-commit { call a; changed \"a/{b\"; nope }\n");
+    rask(d.path()).arg("doctor").assert().code(1).stderr(
+        predicate::str::contains("rask::unknown_node")
+            .and(predicate::str::contains("rask::invalid_glob"))
+            .and(predicate::str::contains("2 errors")),
+    );
+}
+
+#[test]
+fn leftover_hook_path_is_relative_and_unwrapped() {
+    let both = "task t { run \"true\" }\nhook pre-commit { call t }\nhook pre-push { call t }\n";
+    let d = git_project(both);
+    let config = rask::config::parse_str(both, "rask.kdl").unwrap();
+    rask::hooks::install(&config, d.path(), false).unwrap();
+    std::fs::write(
+        d.path().join("rask.kdl"),
+        "task t { run \"true\" }\nhook pre-commit { call t }\n",
+    )
+    .unwrap();
+    rask(d.path())
+        .arg("doctor")
+        .assert()
+        .success()
+        .stderr(predicate::str::contains(
+            "`.git/hooks/pre-push` was installed by rask but rask.kdl has no `hook pre-push`",
+        ));
+}

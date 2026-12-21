@@ -4,13 +4,33 @@
 use miette::{NamedSource, SourceSpan};
 
 use crate::cli::BUILTINS;
-use crate::config::{Cond, Config, EnvValue, Input, InputKind, PieceValue, Step, Task};
+use crate::config::{Analysis, Cond, EnvValue, Input, InputKind, PieceValue, Step, Task};
 use crate::diagnostic::{Diagnostic, Page, Severity};
 use crate::invocation;
 
-/// Every problem in `config` that parsing accepts; `src` is the file it was parsed from.
-pub fn lint(config: &Config, src: &NamedSource<String>) -> Vec<Diagnostic> {
+/// Every problem that parsing accepts in the analyzed config. `changed` globs are checked in
+/// every hook, including those dropped from `analysis.config` for other errors.
+pub fn lint(analysis: &Analysis) -> Vec<Diagnostic> {
+    let src = &analysis.src;
     let mut out = Vec::new();
+    for (glob, span) in &analysis.changed_globs {
+        if let Err(e) = globset::Glob::new(glob) {
+            out.push(
+                Diagnostic::at(
+                    Severity::Error,
+                    Page::Hook,
+                    "rask::invalid_glob",
+                    format!("invalid glob `{glob}`"),
+                    *span,
+                    src,
+                )
+                .label(e.kind().to_string()),
+            );
+        }
+    }
+    let Some(config) = &analysis.config else {
+        return out;
+    };
     for task in &config.tasks {
         for input in &task.inputs {
             if !is_used(task, input) {
@@ -46,21 +66,6 @@ pub fn lint(config: &Config, src: &NamedSource<String>) -> Vec<Diagnostic> {
                     .label(e.to_string()),
                 );
             }
-        }
-        if let (Some(glob), Some(span)) = (&hook.changed, hook.changed_span)
-            && let Err(e) = globset::Glob::new(glob)
-        {
-            out.push(
-                Diagnostic::at(
-                    Severity::Error,
-                    Page::Hook,
-                    "rask::invalid_glob",
-                    format!("invalid glob `{glob}`"),
-                    span,
-                    src,
-                )
-                .label(e.kind().to_string()),
-            );
         }
     }
     out

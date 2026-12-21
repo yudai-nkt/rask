@@ -170,3 +170,9 @@ fn duplicate_hook_is_still_checked() {
         errors("task t { run \"x\" }\nhook pre-push { call t }\nhook pre-push { call nope }");
     assert_eq!(codes(&errs), ["rask::duplicate", "rask::unknown_task"]);
 }
+
+#[test]
+fn dotted_group_member_name_does_not_cascade_to_calls() {
+    let errs = errors("group g { task \"a.b\" { run \"x\" }; task c { call a.b } }");
+    assert_eq!(codes(&errs), ["rask::invalid_name"]);
+}

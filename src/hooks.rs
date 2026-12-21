@@ -145,10 +145,18 @@ pub fn install_status(
     let dir = hooks_dir(root)?;
     for name in GIT_HOOKS.iter().filter(|n| config.hook(n).is_none()) {
         let path = dir.join(name);
-        if let Ok(text) = std::fs::read_to_string(&path)
-            && text.lines().any(|l| l == MARKER)
-        {
-            out.push((name.to_string(), path, ShimState::Leftover));
+        match std::fs::read_to_string(&path) {
+            // Missing, or not UTF-8 and so not a shim rask wrote.
+            Err(e)
+                if matches!(
+                    e.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData
+                ) => {}
+            Err(e) => return Err(HookError::Io(format!("{}: {e}", path.display()))),
+            Ok(text) if text.lines().any(|l| l == MARKER) => {
+                out.push((name.to_string(), path, ShimState::Leftover));
+            }
+            Ok(_) => {}
         }
     }
     Ok(out)
