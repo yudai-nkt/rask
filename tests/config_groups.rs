@@ -1,7 +1,7 @@
 use rask::config::parse_str;
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 fn ok(src: &str) -> rask::config::Config {

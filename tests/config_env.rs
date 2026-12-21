@@ -3,8 +3,8 @@ use rask::config::{
     EnvVar, parse_str,
 };
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 fn env(name: &str, default: bool, value: rask::config::EnvValue, cond: Option<&str>) -> EnvVar {

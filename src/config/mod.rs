@@ -1,12 +1,14 @@
 //! The `rask.kdl` model and how to find and load it.
 
-mod error;
 mod parse;
 
 use std::path::{Path, PathBuf};
 
-pub use error::ConfigError;
-pub use parse::parse_str;
+use miette::{NamedSource, SourceSpan};
+
+use crate::diagnostic::{Diagnostic, Severity};
+
+pub use parse::analyze;
 
 pub const FILE_NAME: &str = "rask.kdl";
 
@@ -52,6 +54,8 @@ impl Config {
 pub struct Group {
     pub name: String,
     pub desc: Option<String>,
+    /// The `group` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone)]
@@ -66,6 +70,8 @@ pub struct Task {
     pub envs: Vec<EnvVar>,
     /// `run` and `call` children, in written order.
     pub steps: Vec<Step>,
+    /// The `task` node.
+    pub span: SourceSpan,
 }
 
 /// What a task does, one child at a time.
@@ -164,6 +170,8 @@ pub struct Input {
     pub desc: Option<String>,
     /// `None` if and only if `kind` is [`InputKind::Flag`].
     pub spec: Option<ValueSpec>,
+    /// The `flag`, `option` or `arg` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone)]
@@ -222,6 +230,10 @@ pub struct Hook {
     pub tasks: Vec<TaskCall>,
     /// Glob; the hook is skipped when no staged file matches it.
     pub changed: Option<String>,
+    /// The `changed` value; `Some` if and only if `changed` is.
+    pub changed_span: Option<SourceSpan>,
+    /// The `hook` node.
+    pub span: SourceSpan,
 }
 
 /// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
@@ -231,6 +243,8 @@ pub struct TaskCall {
     pub task: String,
     pub args: Vec<String>,
     pub props: Vec<(String, CallValue)>,
+    /// The `call` node.
+    pub span: SourceSpan,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -248,14 +262,50 @@ pub fn discover(start: &Path) -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
-/// Reads and parses a config file.
-#[allow(clippy::result_large_err)] // see parse.rs
-pub fn load(path: &Path) -> Result<Config, ConfigError> {
-    let source = std::fs::read_to_string(path).map_err(|e| ConfigError {
-        message: format!("cannot read {}: {e}", path.display()),
-        help: None,
-        span: None,
-        src: miette::NamedSource::new(path.display().to_string(), String::new()),
+/// What [`analyze`] found in a config file.
+#[derive(Debug)]
+pub struct Analysis {
+    /// The tasks, groups and hooks without errors (a kept task or hook may call a task left
+    /// out); `None` when the file is not valid KDL.
+    pub config: Option<Config>,
+    /// The `changed` glob of every hook whose name parsed, with the span of its value,
+    /// including hooks dropped from `config`.
+    pub changed_globs: Vec<(String, SourceSpan)>,
+    /// Every error, in source order.
+    pub diagnostics: Vec<Diagnostic>,
+    pub src: NamedSource<String>,
+}
+
+impl Analysis {
+    /// The config, if nothing was wrong; otherwise every error.
+    fn into_result(self) -> Result<Config, Vec<Diagnostic>> {
+        match self.config {
+            Some(config) if self.diagnostics.is_empty() => Ok(config),
+            _ => Err(self.diagnostics),
+        }
+    }
+}
+
+/// Parses `source` (named `file_name` in diagnostics), failing with every error in it.
+pub fn parse_str(source: &str, file_name: &str) -> Result<Config, Vec<Diagnostic>> {
+    analyze(source, file_name).into_result()
+}
+
+/// Reads and parses a config file, failing with every error in it.
+pub fn load(path: &Path) -> Result<Config, Vec<Diagnostic>> {
+    load_analysis(path).map_err(|e| vec![e])?.into_result()
+}
+
+/// Reads and analyzes a config file; fails only when it cannot be read.
+// `Diagnostic` carries its source for miette; this error path is taken once per run.
+#[allow(clippy::result_large_err)]
+pub fn load_analysis(path: &Path) -> Result<Analysis, Diagnostic> {
+    let source = std::fs::read_to_string(path).map_err(|e| {
+        Diagnostic::spanless(
+            Severity::Error,
+            "rask::io",
+            format!("cannot read {}: {e}", path.display()),
+        )
     })?;
-    parse_str(&source, &path.display().to_string())
+    Ok(analyze(&source, &path.display().to_string()))
 }
