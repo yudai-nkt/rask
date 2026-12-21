@@ -37,6 +37,21 @@ fn unused_flag_help_omits_var() {
 }
 
 #[test]
+fn unused_option_help_offers_only_var() {
+    // `if=`/`unless=` must name a flag, so they are no way to use an option or arg.
+    let d =
+        lint_src("task t { option o string default=#null; arg a string default=#null; run \"x\" }");
+    let helps: Vec<_> = d.iter().map(|d| d.help.as_deref()).collect();
+    assert_eq!(
+        helps,
+        [
+            Some("refer to it with (var)o, or remove it"),
+            Some("refer to it with (var)a, or remove it"),
+        ]
+    );
+}
+
+#[test]
 fn var_in_env_counts_as_use() {
     assert!(lint_src("task t { option o string; env O (var)o; run \"x\" }").is_empty());
 }

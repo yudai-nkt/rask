@@ -91,10 +91,11 @@ fn is_used(task: &Task, input: &Input) -> bool {
 
 fn unused_input(input: &Input, src: &NamedSource<String>) -> Diagnostic {
     let name = &input.name;
+    // A flag is never a value, and `if=`/`unless=` only name flags.
     let how = if input.kind == InputKind::Flag {
         format!("if={name} or unless={name}")
     } else {
-        format!("(var){name}, if={name} or unless={name}")
+        format!("(var){name}")
     };
     Diagnostic::at(
         Severity::Warning,
