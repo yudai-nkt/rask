@@ -391,8 +391,9 @@ impl Cx {
         }
     }
 
-    /// The full name a call refers to. `caller` starts the unknown-task message
-    /// ("task `c` calls", "hook `pre-commit` refers to").
+    /// The full name a call refers to. A task in a group calls only its own group's tasks, by
+    /// their bare names. `caller` starts the unknown-task message ("task `c` calls", "hook
+    /// `pre-commit` refers to").
     fn resolve(
         &self,
         config: &Config,
@@ -401,73 +402,22 @@ impl Cx {
         call: &TaskCall,
         node: &KdlNode,
     ) -> Result<String> {
-        let name = call.task.as_str();
-        let parts: Vec<&str> = name.split('.').collect();
-        if parts.len() > 2 || parts.iter().any(|p| p.is_empty()) {
+        let name = &call.task;
+        let full = match group {
+            Some(g) if !name.contains('.') => format!("{g}.{name}"),
+            Some(_) => String::new(),
+            None => name.clone(),
+        };
+        if config.task(&full).is_none() {
             return Err(self
                 .err(
-                    "rask::invalid_name",
-                    format!("`{name}` is not a task name; write `task` or `group.task`"),
+                    "rask::unknown_task",
+                    format!("{caller} unknown task `{name}`"),
                     node.span(),
                 )
-                .label("not a task name"));
+                .label(NO_SUCH_TASK));
         }
-        let unknown = |shown: &str, note: &str| {
-            self.err(
-                "rask::unknown_task",
-                format!("{caller} unknown task `{shown}`{note}"),
-                node.span(),
-            )
-            .label(NO_SUCH_TASK)
-        };
-        match (group, parts.as_slice()) {
-            (Some(g), [prefix, task]) if *prefix == g => match config.task(name) {
-                Some(_) => Err(self
-                    .err(
-                        "rask::call_scope",
-                        format!("inside group `{g}`, write `call {task}`"),
-                        node.span(),
-                    )
-                    .label("group name not needed here")),
-                None => Err(unknown(name, "")),
-            },
-            (Some(g), [_, _]) => Err(self
-                .err(
-                    "rask::call_scope",
-                    format!("a task in group `{g}` can only call tasks in `{g}`"),
-                    node.span(),
-                )
-                .label(format!("a task outside group `{g}`"))),
-            (Some(g), _) => {
-                let full = format!("{g}.{name}");
-                match config.task(&full) {
-                    Some(_) => Ok(full),
-                    None => Err(unknown(
-                        name,
-                        &format!(" (a task in group `{g}` can only call tasks in `{g}`)"),
-                    )),
-                }
-            }
-            (None, _) if config.task(name).is_some() => Ok(name.to_string()),
-            (None, [single]) if config.group(single).is_some() => {
-                let members = config.tasks_in(Some(single));
-                // A group whose tasks all failed to parse has no example to give.
-                let example = call
-                    .args
-                    .first()
-                    .filter(|a| members.iter().any(|t| &t.name == *a))
-                    .or(members.first().map(|t| &t.name))
-                    .map_or(String::new(), |t| format!(", e.g. `call {single}.{t}`"));
-                Err(self
-                    .err(
-                        "rask::unknown_task",
-                        format!("`{single}` is a group; call one of its tasks{example}"),
-                        node.span(),
-                    )
-                    .label("a group, not a task"))
-            }
-            (None, _) => Err(unknown(name, "")),
-        }
+        Ok(full)
     }
 
     /// `hook <name> ...`: `None` (after reporting) when its name is not usable.
@@ -496,7 +446,6 @@ impl Cx {
                     tasks.push(call);
                     calls.push(child);
                 }),
-                "task" => Err(self.task_as_call(child, "hook")),
                 "changed" => self.changed(child, &name).map(|glob| {
                     changed = Some(glob);
                     changed_span = child
@@ -577,16 +526,6 @@ impl Cx {
                 .label("not in `pre-commit`"));
         }
         self.name_arg(node)
-    }
-
-    /// `task` where a call belongs: calls are written `call` since task groups.
-    fn task_as_call(&self, node: &KdlNode, parent: &str) -> Diagnostic {
-        self.err(
-            "rask::unknown_node",
-            format!("unknown node `task` in {parent}; to call a task, write `call`"),
-            node.span(),
-        )
-        .label("write `call` here")
     }
 
     fn call(&self, node: &KdlNode) -> Result<TaskCall> {
@@ -871,10 +810,6 @@ impl Cx {
                         task.steps.push(Step::Call(call));
                         calls.push(child);
                     })
-                }
-                "task" => {
-                    mistyped = true;
-                    Err(self.task_as_call(child, "task"))
                 }
                 other => {
                     mistyped = true;
@@ -1227,23 +1162,13 @@ impl Cx {
             "opt" => PieceKind::Opt,
             "pos" => PieceKind::Pos,
             other => {
-                let mut e = self
+                return Err(self
                     .err(
                         "rask::unknown_node",
                         format!("unknown node `{other}` in `run`; expected `opt` or `pos`"),
                         node.span(),
                     )
-                    .label(UNKNOWN_NODE);
-                let help = match other {
-                    "option" | "flag" => Some("did you mean `opt`?"),
-                    "arg" | "positional" => Some("did you mean `pos`?"),
-                    "env" => Some("put `env` in the task, before `run`"),
-                    _ => None,
-                };
-                if let Some(help) = help {
-                    e = e.help(help);
-                }
-                return Err(e);
+                    .label(UNKNOWN_NODE));
             }
         };
         let mut values = Vec::new();

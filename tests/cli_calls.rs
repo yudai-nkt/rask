@@ -13,7 +13,7 @@ task check { env CI "1"; call fmt check=#true; call pin; run "echo done" }"#,
         .assert()
         .success()
         .stdout(
-            "export CI=1\n# fmt --check\ncargo fmt --check\n# pin\n(\nexport T=\"${T:-$(gh auth token)}\"\npinact run\n)\necho done\n",
+            "export CI=1\n# fmt --check\ncargo fmt --check\n# pin\n(\n[ -n \"${T:-}\" ] || export T=\"$(gh auth token)\"\npinact run\n)\necho done\n",
         );
 }
 

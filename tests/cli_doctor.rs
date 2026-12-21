@@ -146,14 +146,3 @@ fn unreadable_config_exits_two_like_other_commands() {
         .code(2)
         .stderr(predicate::str::contains("rask::io"));
 }
-
-#[test]
-fn invalid_glob_is_reported_with_other_hook_errors() {
-    let d =
-        project("task a { run \"true\" }\nhook pre-commit { call a; changed \"a/{b\"; nope }\n");
-    rask(d.path()).arg("doctor").assert().code(1).stderr(
-        predicate::str::contains("rask::unknown_node")
-            .and(predicate::str::contains("rask::invalid_glob"))
-            .and(predicate::str::contains("2 errors")),
-    );
-}

@@ -170,31 +170,13 @@ pub fn render_env(task: &Task, values: &Values) -> Vec<EnvLine> {
 /// `line` as a shell `export` statement that sets the same value when run (for `--dry-run`).
 pub fn export_line(line: &EnvLine) -> String {
     let name = &line.name;
-    match (&line.source, line.default) {
-        (EnvSource::Text(text), false) => format!("export {name}={}", shell_words::quote(text)),
-        (EnvSource::Cmd(cmd), false) => format!("export {name}=\"{}\"", subst(cmd)),
-        // Inside `"${NAME:-...}"`, shells disagree on quotes and backslashes (bash keeps the
-        // backslash of `\}`, and a `'` breaks it), so only plain values use that form.
-        (EnvSource::Text(text), true) if !text.chars().all(plain) => format!(
-            "[ -n \"${{{name}:-}}\" ] || export {name}={}",
-            shell_words::quote(text)
-        ),
-        (EnvSource::Text(text), true) => format!("export {name}=\"${{{name}:-{text}}}\""),
-        (EnvSource::Cmd(cmd), true) => format!("export {name}=\"${{{name}:-{}}}\"", subst(cmd)),
-    }
-}
-
-/// A character that means itself inside `"${NAME:-...}"` in every POSIX shell.
-fn plain(c: char) -> bool {
-    c.is_ascii_alphanumeric() || " -_./:@%+,=~".contains(c)
-}
-
-/// `$(cmd)`; a command that may end in a `# comment` gets a newline before `)` so the comment
-/// cannot swallow it.
-fn subst(cmd: &str) -> String {
-    if cmd.contains('#') {
-        format!("$({cmd}\n)")
+    let value = match &line.source {
+        EnvSource::Text(text) => shell_words::quote(text).into_owned(),
+        EnvSource::Cmd(cmd) => format!("\"$({cmd})\""),
+    };
+    if line.default {
+        format!("[ -n \"${{{name}:-}}\" ] || export {name}={value}")
     } else {
-        format!("$({cmd})")
+        format!("export {name}={value}")
     }
 }

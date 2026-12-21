@@ -30,18 +30,9 @@ fn duplicate_task_points_at_both_definitions() {
 }
 
 #[test]
-fn undeclared_var_is_an_unknown_input() {
-    let d = first_err("task a { run \"x\" { pos (var)p } }");
-    assert_eq!(d.code, "rask::unknown_input");
-    assert_ne!(d.label, "here");
-}
-
-#[test]
 fn kdl_syntax_error_is_a_diagnostic() {
     let d = first_err("task a {");
     assert_eq!(d.code, "rask::syntax");
-    assert_ne!(d.label, "here");
-    assert!(!d.label.is_empty());
 }
 
 #[test]

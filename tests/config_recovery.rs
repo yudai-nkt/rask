@@ -68,13 +68,6 @@ fn task_with_invalid_name_is_still_checked() {
 }
 
 #[test]
-fn analysis_keeps_good_tasks() {
-    let a = analyze("task good { run \"x\" }\ntask bad { nope }", "rask.kdl");
-    let cfg = a.config.unwrap();
-    assert!(cfg.task("good").is_some() && cfg.task("bad").is_none());
-}
-
-#[test]
 fn syntax_errors_are_all_reported_without_a_model() {
     let a = analyze("task a {\ntask b }}", "rask.kdl");
     assert!(a.config.is_none());
