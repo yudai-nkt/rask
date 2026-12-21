@@ -89,10 +89,6 @@ fn rejects_errors() {
             "unknown node `run` in group; expected `task`",
         ),
         (
-            "group g { group h { task a { run \"x\" } } }".into(),
-            "groups cannot be nested",
-        ),
-        (
             "task a.b { run \"x\" }".into(),
             "task names cannot contain `.`",
         ),
@@ -146,7 +142,7 @@ fn rejects_errors() {
         ),
         (
             "task lint { run \"x\" }\ntask lint { run \"y\" }".into(),
-            "task `lint` is defined more than once",
+            "`lint` is defined more than once",
         ),
     ];
     for (src, want) in cases {

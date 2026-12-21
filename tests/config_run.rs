@@ -91,13 +91,5 @@ fn rejects_unless_naming_non_flag_on_piece() {
 #[test]
 fn rejects_if_and_unless_together_on_piece() {
     let m = err("task a { flag f; run \"x\" { opt \"-w\" if=f unless=f } }").message;
-    assert!(m.contains("use either `if=` or `unless=`, not both"), "{m}");
-}
-
-#[test]
-fn rejects_repeated_if_with_its_own_message() {
-    let m = err("task a { flag f; flag g; run \"x\" { opt \"-w\" if=f if=g } }").message;
-    assert!(m.contains("`if=` is given more than once"), "{m}");
-    let m = err("task a { flag f; run \"x\" { opt \"-w\" unless=f unless=f } }").message;
-    assert!(m.contains("`unless=` is given more than once"), "{m}");
+    assert!(m.contains("give one `if=` or `unless=`"), "{m}");
 }

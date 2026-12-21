@@ -207,5 +207,5 @@ fn rejects_unless_naming_non_flag_on_env() {
 #[test]
 fn rejects_if_and_unless_together_on_env() {
     let m = err("task t { flag f; env D \"1\" unless=f if=f; run \"x\" }").message;
-    assert!(m.contains("use either `if=` or `unless=`, not both"), "{m}");
+    assert!(m.contains("give one `if=` or `unless=`"), "{m}");
 }
