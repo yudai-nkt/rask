@@ -36,6 +36,7 @@ cargo fmt --check
 - [Configuration](config.md): every node of `rask.kdl`.
 - [Command line](cli.md): how to run tasks, global options and exit codes.
 - [Recipes](recipes.md): worked examples.
+- [Why KDL?](why-kdl.md): why rask is configured in KDL, compared with TOML and YAML.
 
 Coding agents can read these pages as Markdown: [llms.txt](llms.txt) lists them, and
 [llms-full.txt](llms-full.txt) has all of them in one file.
