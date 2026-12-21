@@ -334,15 +334,12 @@ pub fn load(path: &Path) -> Result<Config, Vec<Diagnostic>> {
 // `Diagnostic` carries its source for miette; this error path is taken once per run.
 #[allow(clippy::result_large_err)]
 pub fn load_analysis(path: &Path) -> Result<Analysis, Diagnostic> {
-    let source = std::fs::read_to_string(path).map_err(|e| Diagnostic {
-        severity: Severity::Error,
-        code: "rask::io",
-        message: format!("cannot read {}: {e}", path.display()),
-        span: None,
-        label: String::new(),
-        related: Vec::new(),
-        help: None,
-        src: None,
+    let source = std::fs::read_to_string(path).map_err(|e| {
+        Diagnostic::spanless(
+            Severity::Error,
+            "rask::io",
+            format!("cannot read {}: {e}", path.display()),
+        )
     })?;
     Ok(analyze(&source, &path.display().to_string()))
 }
