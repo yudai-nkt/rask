@@ -1,6 +1,6 @@
 mod common;
 use rask::config::analyze;
-use rask::diagnostic::{Diagnostic, Page, Severity};
+use rask::diagnostic::{Diagnostic, Severity};
 use rask::doctor::lints::lint;
 
 fn lint_src(s: &str) -> Vec<Diagnostic> {
@@ -19,7 +19,6 @@ fn unused_option_is_warned() {
     assert_eq!(codes(&d), ["rask::unused_input"]);
     assert_eq!(d[0].severity, Severity::Warning);
     assert_eq!(d[0].label, "never used");
-    assert_eq!(d[0].url, Some(Page::Inputs.url()));
 }
 
 #[test]
@@ -60,7 +59,6 @@ fn var_in_env_counts_as_use() {
 fn task_named_doctor_is_shadowed() {
     let d = lint_src("task doctor { run \"x\" }");
     assert_eq!(codes(&d), ["rask::shadowed_builtin"]);
-    assert_eq!(d[0].url, Some(Page::Task.url()));
     assert_eq!(
         d[0].help.as_deref(),
         Some("run it with `rask --task doctor`")
@@ -71,7 +69,6 @@ fn task_named_doctor_is_shadowed() {
 fn group_named_hook_is_shadowed() {
     let d = lint_src("group hook { task a { run \"x\" } }");
     assert_eq!(codes(&d), ["rask::shadowed_builtin"]);
-    assert_eq!(d[0].url, Some(Page::Group.url()));
 }
 
 #[test]

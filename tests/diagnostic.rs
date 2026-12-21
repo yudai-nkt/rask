@@ -14,7 +14,6 @@ fn diag(severity: Severity, offset: Option<usize>) -> Diagnostic {
         label: String::new(),
         related: vec![],
         help: None,
-        url: None,
         src: None,
     }
 }
@@ -28,20 +27,12 @@ fn duplicate_task_points_at_both_definitions() {
     assert_eq!(d.related[0].1, "first defined here");
     assert_eq!(d.related[0].0.offset(), 0);
     assert_eq!(d.span.unwrap().offset(), 19);
-    assert_eq!(
-        d.url.as_deref(),
-        Some("https://yudai-nkt.github.io/rask/config/task/")
-    );
 }
 
 #[test]
-fn undeclared_var_links_to_run_page() {
+fn undeclared_var_is_an_unknown_input() {
     let d = first_err("task a { run \"x\" { pos (var)p } }");
     assert_eq!(d.code, "rask::unknown_input");
-    assert_eq!(
-        d.url.as_deref(),
-        Some("https://yudai-nkt.github.io/rask/config/run/")
-    );
     assert_ne!(d.label, "here");
 }
 
@@ -51,14 +42,10 @@ fn kdl_syntax_error_is_a_diagnostic() {
     assert_eq!(d.code, "rask::syntax");
     assert_ne!(d.label, "here");
     assert!(!d.label.is_empty());
-    assert_eq!(
-        d.url.as_deref(),
-        Some("https://yudai-nkt.github.io/rask/config/")
-    );
 }
 
 #[test]
-fn render_shows_code_label_and_url_without_color() {
+fn render_shows_code_and_labels_without_color() {
     let text = render(
         &first_err("task a { run \"x\" }\ntask a { run \"y\" }"),
         false,
@@ -66,7 +53,7 @@ fn render_shows_code_label_and_url_without_color() {
     assert!(text.contains("rask::duplicate"));
     assert!(text.contains("first defined here"));
     assert!(text.contains("defined again here"));
-    assert!(text.contains("https://yudai-nkt.github.io/rask/config/task/"));
+    assert!(!text.contains("https://"));
     assert!(!text.contains('\u{1b}'));
 }
 
@@ -81,7 +68,6 @@ fn spanless_diagnostic_renders() {
         label: String::new(),
         related: vec![],
         help: None,
-        url: None,
         src: None,
     };
     assert!(render(&d, false).contains(".git/hooks/pre-push"));
@@ -161,7 +147,6 @@ fn render_does_not_wrap_long_messages() {
         label: String::new(),
         related: vec![],
         help: None,
-        url: None,
         src: None,
     };
     let text = render(&d, false);

@@ -13,42 +13,7 @@ pub enum Severity {
     Warning,
 }
 
-/// A page of the rask documentation that a diagnostic links to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Page {
-    /// The configuration overview: top-level nodes and KDL syntax.
-    Overview,
-    Task,
-    Inputs,
-    Run,
-    Env,
-    Call,
-    Group,
-    Hook,
-    /// The `rask hook` commands on the CLI page.
-    CliHooks,
-}
-
-const DOCS: &str = "https://yudai-nkt.github.io/rask/";
-
-impl Page {
-    pub fn url(self) -> String {
-        let path = match self {
-            Page::Overview => "config/",
-            Page::Task => "config/task/",
-            Page::Inputs => "config/inputs/",
-            Page::Run => "config/run/",
-            Page::Env => "config/env/",
-            Page::Call => "config/call/",
-            Page::Group => "config/group/",
-            Page::Hook => "config/hook/",
-            Page::CliHooks => "cli/#git-hooks",
-        };
-        format!("{DOCS}{path}")
-    }
-}
-
-/// One problem, with where it is and where to read more.
+/// One problem, with where it is.
 #[derive(Debug, Clone)]
 pub struct Diagnostic {
     pub severity: Severity,
@@ -62,15 +27,13 @@ pub struct Diagnostic {
     /// Other places that explain the problem (e.g. `first defined here`).
     pub related: Vec<(SourceSpan, String)>,
     pub help: Option<String>,
-    pub url: Option<String>,
     pub src: Option<NamedSource<String>>,
 }
 
 impl Diagnostic {
-    /// A problem at `span` in `src`, linking to `page`.
+    /// A problem at `span` in `src`.
     pub fn at(
         severity: Severity,
-        page: Page,
         code: &'static str,
         message: impl Into<String>,
         span: SourceSpan,
@@ -84,18 +47,12 @@ impl Diagnostic {
             label: String::new(),
             related: Vec::new(),
             help: None,
-            url: Some(page.url()),
             src: Some(src.clone()),
         }
     }
 
-    /// A problem outside `rask.kdl`, linking to `page`; the message names where it is.
-    pub fn spanless(
-        severity: Severity,
-        page: Page,
-        code: &'static str,
-        message: impl Into<String>,
-    ) -> Self {
+    /// A problem outside `rask.kdl`; the message names where it is.
+    pub fn spanless(severity: Severity, code: &'static str, message: impl Into<String>) -> Self {
         Diagnostic {
             severity,
             code,
@@ -104,7 +61,6 @@ impl Diagnostic {
             label: String::new(),
             related: Vec::new(),
             help: None,
-            url: Some(page.url()),
             src: None,
         }
     }
@@ -153,12 +109,6 @@ impl miette::Diagnostic for Diagnostic {
             .map(|h| Box::new(h) as Box<dyn fmt::Display>)
     }
 
-    fn url<'a>(&'a self) -> Option<Box<dyn fmt::Display + 'a>> {
-        self.url
-            .as_ref()
-            .map(|u| Box::new(u) as Box<dyn fmt::Display>)
-    }
-
     fn source_code(&self) -> Option<&dyn SourceCode> {
         self.src.as_ref().map(|s| s as &dyn SourceCode)
     }
@@ -190,7 +140,6 @@ pub fn sort(diags: &mut [Diagnostic]) {
 }
 
 /// The diagnostic as miette's graphical report, with ANSI colors only if `color`.
-/// The docs URL is printed as text so it can be copied from any terminal.
 pub fn render(d: &Diagnostic, color: bool) -> String {
     let theme = if color {
         GraphicalTheme::unicode()
@@ -199,7 +148,6 @@ pub fn render(d: &Diagnostic, color: bool) -> String {
     };
     let mut out = String::new();
     GraphicalReportHandler::new_themed(theme)
-        .with_links(false)
         // Wrapping splits paths and words such as `pre-push` across lines.
         .with_wrap_lines(false)
         .render_report(&mut out, d)

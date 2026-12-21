@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use miette::{NamedSource, SourceSpan};
 
-use crate::diagnostic::{Diagnostic, Page, Severity};
+use crate::diagnostic::{Diagnostic, Severity};
 
 pub use parse::analyze;
 
@@ -342,7 +342,6 @@ pub fn load_analysis(path: &Path) -> Result<Analysis, Diagnostic> {
         label: String::new(),
         related: Vec::new(),
         help: None,
-        url: Some(Page::Overview.url()),
         src: None,
     })?;
     Ok(analyze(&source, &path.display().to_string()))

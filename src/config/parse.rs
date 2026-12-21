@@ -9,7 +9,7 @@ use std::cell::RefCell;
 use kdl::{KdlDocument, KdlEntry, KdlNode, KdlValue};
 use miette::{NamedSource, SourceSpan};
 
-use crate::diagnostic::{self, Diagnostic, Page, Severity};
+use crate::diagnostic::{self, Diagnostic, Severity};
 use crate::invocation;
 
 use super::{
@@ -143,7 +143,6 @@ impl Cx {
                 .unwrap_or_else(|| "invalid KDL".to_string()),
             related: Vec::new(),
             help: d.and_then(|d| d.help.clone()),
-            url: Some(Page::Overview.url()),
             src: Some(self.src.clone()),
         };
         if e.diagnostics.is_empty() {
@@ -152,14 +151,8 @@ impl Cx {
         e.diagnostics.iter().map(|d| diagnostic(Some(d))).collect()
     }
 
-    fn err(
-        &self,
-        page: Page,
-        code: &'static str,
-        message: impl Into<String>,
-        span: SourceSpan,
-    ) -> Diagnostic {
-        Diagnostic::at(Severity::Error, page, code, message, span, &self.src)
+    fn err(&self, code: &'static str, message: impl Into<String>, span: SourceSpan) -> Diagnostic {
+        Diagnostic::at(Severity::Error, code, message, span, &self.src)
     }
 
     /// Checks every node, reporting each error, and returns the tasks, groups and hooks that
@@ -178,7 +171,7 @@ impl Cx {
             match node.name().value() {
                 "task" => {
                     let Some(task) = self.task(node, None) else {
-                        let name = self.name_arg(node, Page::Task).ok();
+                        let name = self.name_arg(node).ok();
                         invalid_names.extend(name.filter(|n| n.contains('.')).map(|n| (None, n)));
                         continue;
                     };
@@ -190,7 +183,7 @@ impl Cx {
                             format!("task `{name}` is defined more than once")
                         };
                         self.report(
-                            self.err(Page::Task, "rask::duplicate", message, node.span())
+                            self.err("rask::duplicate", message, node.span())
                                 .label(DEFINED_AGAIN)
                                 .related(first.span(), FIRST_DEFINED),
                         );
@@ -212,7 +205,6 @@ impl Cx {
                     if let Some((_, first)) = top_level.iter().find(|(n, _)| n == name) {
                         self.report(
                             self.err(
-                                Page::Group,
                                 "rask::duplicate",
                                 format!("`{name}` is defined more than once"),
                                 node.span(),
@@ -240,7 +232,6 @@ impl Cx {
                     if let Some(first) = hooks.iter().find(|h| h.hook.name == hook.hook.name) {
                         self.report(
                             self.err(
-                                Page::Hook,
                                 "rask::duplicate",
                                 format!("hook `{}` is defined more than once", hook.hook.name),
                                 node.span(),
@@ -255,7 +246,6 @@ impl Cx {
                 }
                 other => self.report(
                     self.err(
-                        Page::Overview,
                         "rask::unknown_node",
                         format!("unknown node `{other}`; expected `task`, `group` or `hook`"),
                         node.span(),
@@ -355,11 +345,10 @@ impl Cx {
 
     /// `group <name> { task ... }`: `None` (after reporting) when its name is not usable.
     fn group<'a>(&self, node: &'a KdlNode) -> Option<ParsedGroup<'a>> {
-        let name = self.check(self.name_arg(node, Page::Group))?;
+        let name = self.check(self.name_arg(node))?;
         if name.contains('.') {
             self.report(
                 self.err(
-                    Page::Group,
                     "rask::invalid_name",
                     "group names cannot contain `.`",
                     node.span(),
@@ -368,7 +357,7 @@ impl Cx {
             );
             return None;
         }
-        let desc = self.check(self.desc(node, Page::Group));
+        let desc = self.check(self.desc(node));
         let group = Group {
             desc: desc.clone().flatten(),
             name,
@@ -384,14 +373,13 @@ impl Cx {
                 "task" => {
                     wrote_task = true;
                     let Some(task) = self.task(child, Some(&group.name)) else {
-                        let name = self.name_arg(child, Page::Task).ok();
+                        let name = self.name_arg(child).ok();
                         invalid_names.extend(name.filter(|n| n.contains('.')));
                         continue;
                     };
                     if let Some(first) = members.iter().find(|t| t.task.name == task.task.name) {
                         self.report(
                             self.err(
-                                Page::Task,
                                 "rask::duplicate",
                                 format!(
                                     "task `{}` is defined more than once",
@@ -415,7 +403,6 @@ impl Cx {
                     child_failed = true;
                     self.report(
                         self.err(
-                            Page::Group,
                             "rask::unknown_node",
                             "groups cannot be nested",
                             child.span(),
@@ -427,7 +414,6 @@ impl Cx {
                     child_failed = true;
                     self.report(
                         self.err(
-                            Page::Group,
                             "rask::unknown_node",
                             format!("unknown node `{other}` in group; expected `task`"),
                             child.span(),
@@ -442,7 +428,6 @@ impl Cx {
             child_failed = true;
             self.report(
                 self.err(
-                    Page::Group,
                     "rask::missing_value",
                     format!("group `{}` has no tasks", group.name),
                     node.span(),
@@ -535,7 +520,6 @@ impl Cx {
         if parts.len() > 2 || parts.iter().any(|p| p.is_empty()) {
             return Err(self
                 .err(
-                    Page::Call,
                     "rask::invalid_name",
                     format!("`{name}` is not a task name; write `task` or `group.task`"),
                     node.span(),
@@ -544,7 +528,6 @@ impl Cx {
         }
         let unknown = |shown: &str, note: &str| {
             self.err(
-                Page::Call,
                 "rask::unknown_task",
                 format!("{caller} unknown task `{shown}`{note}"),
                 node.span(),
@@ -555,7 +538,6 @@ impl Cx {
             (Some(g), [prefix, task]) if *prefix == g => match config.task(name) {
                 Some(_) => Err(self
                     .err(
-                        Page::Group,
                         "rask::call_scope",
                         format!("inside group `{g}`, write `call {task}`"),
                         node.span(),
@@ -565,7 +547,6 @@ impl Cx {
             },
             (Some(g), [_, _]) => Err(self
                 .err(
-                    Page::Group,
                     "rask::call_scope",
                     format!("a task in group `{g}` can only call tasks in `{g}`"),
                     node.span(),
@@ -593,7 +574,6 @@ impl Cx {
                     .map_or(String::new(), |t| format!(", e.g. `call {single}.{t}`"));
                 Err(self
                     .err(
-                        Page::Call,
                         "rask::unknown_task",
                         format!("`{single}` is a group; call one of its tasks{example}"),
                         node.span(),
@@ -606,11 +586,10 @@ impl Cx {
 
     /// `hook <name> ...`: `None` (after reporting) when its name is not usable.
     fn hook<'a>(&self, node: &'a KdlNode) -> Option<ParsedHook<'a>> {
-        let name = self.check(self.name_arg(node, Page::Hook))?;
+        let name = self.check(self.name_arg(node))?;
         if !GIT_HOOKS.contains(&name.as_str()) {
             self.report(
                 self.err(
-                    Page::Hook,
                     "rask::invalid_name",
                     format!("unknown git hook `{name}`"),
                     node.span(),
@@ -642,7 +621,6 @@ impl Cx {
                 }),
                 other => Err(self
                     .err(
-                        Page::Hook,
                         "rask::unknown_node",
                         format!("unknown node `{other}` in hook; expected `call` or `changed`"),
                         child.span(),
@@ -675,7 +653,6 @@ impl Cx {
                 Some("parallel") => {
                     parallel = entry.value().as_bool().ok_or_else(|| {
                         self.err(
-                            Page::Hook,
                             "rask::invalid_value",
                             "`parallel` takes #true or #false",
                             entry.span(),
@@ -686,7 +663,6 @@ impl Cx {
                 Some(other) => {
                     return Err(self
                         .err(
-                            Page::Hook,
                             "rask::unknown_property",
                             format!("unknown property `{other}`"),
                             entry.span(),
@@ -695,12 +671,7 @@ impl Cx {
                 }
                 None => {
                     return Err(self
-                        .err(
-                            Page::Hook,
-                            "rask::invalid_value",
-                            "`hook` takes one name",
-                            entry.span(),
-                        )
+                        .err("rask::invalid_value", "`hook` takes one name", entry.span())
                         .label(UNEXPECTED_VALUE));
                 }
             }
@@ -713,20 +684,18 @@ impl Cx {
         if hook != "pre-commit" {
             return Err(self
                 .err(
-                    Page::Hook,
                     "rask::unknown_node",
                     "`changed` is only supported in `pre-commit`",
                     node.span(),
                 )
                 .label("not in `pre-commit`"));
         }
-        self.name_arg(node, Page::Hook)
+        self.name_arg(node)
     }
 
     /// `task` where a call belongs: calls are written `call` since task groups.
     fn task_as_call(&self, node: &KdlNode, parent: &str) -> Diagnostic {
         self.err(
-            Page::Call,
             "rask::unknown_node",
             format!("unknown node `task` in {parent}; to call a task, write `call`"),
             node.span(),
@@ -742,7 +711,6 @@ impl Cx {
             .and_then(|e| e.value().as_string())
             .ok_or_else(|| {
                 self.err(
-                    Page::Call,
                     "rask::missing_value",
                     "`call` needs a task name",
                     node.span(),
@@ -760,7 +728,6 @@ impl Cx {
                 _ => {
                     return Err(self
                         .err(
-                            Page::Call,
                             "rask::invalid_value",
                             "expected a string, int or boolean",
                             entry.span(),
@@ -774,7 +741,6 @@ impl Cx {
                 (None, CallValue::Bool(_)) => {
                     return Err(self
                         .err(
-                            Page::Call,
                             "rask::invalid_value",
                             "arg values must be strings or ints",
                             entry.span(),
@@ -804,7 +770,6 @@ impl Cx {
                     if !matches!(value, CallValue::Bool(_)) {
                         return Err(self
                             .err(
-                                Page::Call,
                                 "rask::call_value",
                                 format!("flag `{key}` takes #true or #false"),
                                 span,
@@ -816,7 +781,6 @@ impl Cx {
                     if matches!(value, CallValue::Bool(_)) {
                         return Err(self
                             .err(
-                                Page::Call,
                                 "rask::call_value",
                                 format!("option `{key}` takes a string or int"),
                                 span,
@@ -827,7 +791,6 @@ impl Cx {
                 _ => {
                     return Err(self
                         .err(
-                            Page::Call,
                             "rask::unknown_input",
                             format!("task `{}` has no flag or option `{key}`", task.full_name()),
                             span,
@@ -846,7 +809,6 @@ impl Cx {
             .and_then(|provided| invocation::resolve(callee, provided))
             .map_err(|e| {
                 self.err(
-                    Page::Call,
                     "rask::call_value",
                     format!("`call {}`: {e}", call.task),
                     node.span(),
@@ -913,7 +875,6 @@ impl Cx {
                             .collect();
                         self.report(
                             self.err(
-                                Page::Call,
                                 "rask::call_cycle",
                                 format!(
                                     "task `{}` calls itself: {}",
@@ -938,11 +899,10 @@ impl Cx {
     /// checked on its own; an input or env that fails still claims its name, so references to
     /// it are not reported again.
     fn task<'a>(&self, node: &'a KdlNode, group: Option<&str>) -> Option<ParsedTask<'a>> {
-        let name = self.check(self.name_arg(node, Page::Task))?;
+        let name = self.check(self.name_arg(node))?;
         if name.contains('.') {
             self.report(
                 self.err(
-                    Page::Task,
                     "rask::invalid_name",
                     "task names cannot contain `.`",
                     node.span(),
@@ -951,7 +911,7 @@ impl Cx {
             );
             return None;
         }
-        let desc = self.check(self.desc(node, Page::Task));
+        let desc = self.check(self.desc(node));
         let mut task = Task {
             name,
             group: group.map(str::to_string),
@@ -978,7 +938,7 @@ impl Cx {
             let result = match child.name().value() {
                 "flag" | "option" | "arg" => {
                     let result = self.input(child).and_then(|input| {
-                        self.unique(&inputs, &input.name, child, Page::Inputs, || {
+                        self.unique(&inputs, &input.name, child, || {
                             format!("`{}` is declared more than once", input.name)
                         })?;
                         if input.kind == InputKind::Arg {
@@ -988,7 +948,7 @@ impl Cx {
                     });
                     let name = match &result {
                         Ok(input) => Some(input.name.clone()),
-                        Err(_) => self.name_arg(child, Page::Inputs).ok(),
+                        Err(_) => self.name_arg(child).ok(),
                     };
                     if let Some(name) = name.filter(|n| !inputs.iter().any(|(i, _)| i == n)) {
                         if result.is_err() {
@@ -1000,7 +960,7 @@ impl Cx {
                 }
                 "env" => {
                     let result = self.env(child).and_then(|env| {
-                        self.unique(&envs, &env.name, child, Page::Env, || {
+                        self.unique(&envs, &env.name, child, || {
                             format!("`env {}` is declared more than once", env.name)
                         })?;
                         Ok(env)
@@ -1039,7 +999,6 @@ impl Cx {
                     mistyped = true;
                     Err(self
                     .err(
-                        Page::Task,
                         "rask::unknown_node",
                         format!(
                             "unknown node `{other}` in task; expected `flag`, `option`, `arg`, `env`, `run` or `call`"
@@ -1055,7 +1014,6 @@ impl Cx {
             child_failed = true;
             self.report(
                 self.err(
-                    Page::Task,
                     "rask::missing_value",
                     format!("task `{}` has no `run` or `call`", task.full_name()),
                     node.span(),
@@ -1087,13 +1045,12 @@ impl Cx {
         declared: &[(String, &KdlNode)],
         name: &str,
         node: &KdlNode,
-        page: Page,
         message: impl FnOnce() -> String,
     ) -> Result<()> {
         match declared.iter().find(|(n, _)| n == name) {
             None => Ok(()),
             Some((_, first)) => Err(self
-                .err(page, "rask::duplicate", message(), node.span())
+                .err("rask::duplicate", message(), node.span())
                 .label(DEFINED_AGAIN)
                 .related(first.span(), FIRST_DEFINED)),
         }
@@ -1107,7 +1064,6 @@ impl Cx {
         if prev_spec.variadic {
             return Err(self
                 .err(
-                    Page::Inputs,
                     "rask::arg_order",
                     format!("variadic arg `{}` must be the last arg", prev.name),
                     node.span(),
@@ -1121,7 +1077,6 @@ impl Cx {
         if required && prev_spec.default != DefaultValue::Required {
             return Err(self
                 .err(
-                    Page::Inputs,
                     "rask::arg_order",
                     format!(
                         "required arg `{}` cannot follow optional arg `{}`",
@@ -1140,7 +1095,7 @@ impl Cx {
             "option" => InputKind::Option,
             _ => InputKind::Arg,
         };
-        let name = self.name_arg(node, Page::Inputs)?;
+        let name = self.name_arg(node)?;
         let args: Vec<&KdlEntry> = node
             .entries()
             .iter()
@@ -1173,22 +1128,16 @@ impl Cx {
                     (_, other) => (format!("unknown property `{other}`"), UNKNOWN_PROPERTY),
                 };
                 return Err(self
-                    .err(
-                        Page::Inputs,
-                        "rask::unknown_property",
-                        message,
-                        entry.span(),
-                    )
+                    .err("rask::unknown_property", message, entry.span())
                     .label(label));
             }
         }
 
-        let desc = self.desc(node, Page::Inputs)?;
+        let desc = self.desc(node)?;
         if kind == InputKind::Flag {
             if let Some(extra) = args.get(1) {
                 return Err(self
                     .err(
-                        Page::Inputs,
                         "rask::invalid_value",
                         "`flag` takes no type or default",
                         extra.span(),
@@ -1198,7 +1147,6 @@ impl Cx {
             if children(node).next().is_some() {
                 return Err(self
                     .err(
-                        Page::Inputs,
                         "rask::unknown_node",
                         "`flag` takes no children",
                         node.span(),
@@ -1216,7 +1164,6 @@ impl Cx {
 
         let ty_entry = args.get(1).ok_or_else(|| {
             self.err(
-                Page::Inputs,
                 "rask::missing_value",
                 format!("`{}` needs a type (`string` or `int`)", node.name().value()),
                 node.span(),
@@ -1229,7 +1176,6 @@ impl Cx {
             _ => {
                 return Err(self
                     .err(
-                        Page::Inputs,
                         "rask::invalid_value",
                         format!(
                             "unknown type `{}`; expected `string` or `int`",
@@ -1242,12 +1188,7 @@ impl Cx {
         };
         if let Some(extra) = args.get(2) {
             return Err(self
-                .err(
-                    Page::Inputs,
-                    "rask::invalid_value",
-                    "unexpected value",
-                    extra.span(),
-                )
+                .err("rask::invalid_value", "unexpected value", extra.span())
                 .label(UNEXPECTED_VALUE));
         }
 
@@ -1255,7 +1196,6 @@ impl Cx {
             None => false,
             Some(e) => e.value().as_bool().ok_or_else(|| {
                 self.err(
-                    Page::Inputs,
                     "rask::invalid_value",
                     "`variadic` takes #true or #false",
                     e.span(),
@@ -1269,7 +1209,6 @@ impl Cx {
             if child.name().value() != "choices" {
                 return Err(self
                     .err(
-                        Page::Inputs,
                         "rask::unknown_node",
                         format!(
                             "unknown node `{}`; expected `choices`",
@@ -1283,7 +1222,6 @@ impl Cx {
                 if entry.name().is_some() {
                     return Err(self
                         .err(
-                            Page::Inputs,
                             "rask::unknown_property",
                             "`choices` takes values only",
                             entry.span(),
@@ -1302,7 +1240,6 @@ impl Cx {
                 if !choices.is_empty() && !choices.contains(&value) {
                     return Err(self
                         .err(
-                            Page::Inputs,
                             "rask::invalid_value",
                             format!("default for `{name}` is not one of its choices"),
                             e.span(),
@@ -1330,7 +1267,6 @@ impl Cx {
     fn default_value(&self, entry: &KdlEntry, ty: ValueType, name: &str) -> Result<String> {
         self.scalar(entry, ty, name).map_err(|_| {
             self.err(
-                Page::Inputs,
                 "rask::invalid_value",
                 format!("default for `{name}` is not {}", ty_article(ty)),
                 entry.span(),
@@ -1347,7 +1283,6 @@ impl Cx {
             _ => {
                 return Err(self
                     .err(
-                        Page::Inputs,
                         "rask::invalid_value",
                         format!("value for `{name}` must be a string or int"),
                         entry.span(),
@@ -1358,7 +1293,6 @@ impl Cx {
         if ty == ValueType::Int && text.parse::<i64>().is_err() {
             return Err(self
                 .err(
-                    Page::Inputs,
                     "rask::invalid_value",
                     format!("`{text}` is not an int (for `{name}`)"),
                     entry.span(),
@@ -1375,7 +1309,6 @@ impl Cx {
             .and_then(|e| e.value().as_string())
             .ok_or_else(|| {
                 self.err(
-                    Page::Run,
                     "rask::missing_value",
                     "`run` needs a command string",
                     node.span(),
@@ -1385,7 +1318,6 @@ impl Cx {
         if let Some(extra) = args.next() {
             return Err(self
                 .err(
-                    Page::Run,
                     "rask::invalid_value",
                     "`run` takes one command string",
                     extra.span(),
@@ -1395,7 +1327,6 @@ impl Cx {
         if let Some(prop) = node.entries().iter().find(|e| e.name().is_some()) {
             return Err(self
                 .err(
-                    Page::Run,
                     "rask::unknown_property",
                     "`run` takes no properties",
                     prop.span(),
@@ -1418,7 +1349,6 @@ impl Cx {
             other => {
                 let mut e = self
                     .err(
-                        Page::Run,
                         "rask::unknown_node",
                         format!("unknown node `{other}` in `run`; expected `opt` or `pos`"),
                         node.span(),
@@ -1443,14 +1373,13 @@ impl Cx {
                 if !matches!(key.value(), "if" | "unless") {
                     return Err(self
                         .err(
-                            Page::Run,
                             "rask::unknown_property",
                             format!("unknown property `{}`", key.value()),
                             entry.span(),
                         )
                         .label(UNKNOWN_PROPERTY));
                 }
-                self.cond(entry, &mut cond, Page::Run)?;
+                self.cond(entry, &mut cond)?;
                 continue;
             }
             let text = match entry.value() {
@@ -1459,7 +1388,6 @@ impl Cx {
                 _ => {
                     return Err(self
                         .err(
-                            Page::Run,
                             "rask::invalid_value",
                             "expected a string or int",
                             entry.span(),
@@ -1473,7 +1401,6 @@ impl Cx {
                 Some(other) => {
                     return Err(self
                         .err(
-                            Page::Run,
                             "rask::invalid_value",
                             format!("unknown annotation `({other})`; expected `(var)`"),
                             entry.span(),
@@ -1485,7 +1412,6 @@ impl Cx {
         if values.is_empty() {
             return Err(self
                 .err(
-                    Page::Run,
                     "rask::missing_value",
                     format!("`{}` needs at least one value", node.name().value()),
                     node.span(),
@@ -1509,7 +1435,6 @@ impl Cx {
         node: &KdlNode,
         single: bool,
     ) -> Result<()> {
-        let page = if single { Page::Env } else { Page::Run };
         for entry in node.entries() {
             if let Some(key @ ("if" | "unless")) = entry.name().map(|n| n.value()) {
                 let name = entry.value().as_string().unwrap_or_default();
@@ -1519,7 +1444,6 @@ impl Cx {
                 if !task.input(name).is_some_and(|i| i.kind == InputKind::Flag) {
                     return Err(self
                         .err(
-                            page,
                             "rask::unknown_input",
                             format!("`{key}={name}` must name a flag"),
                             entry.span(),
@@ -1535,7 +1459,6 @@ impl Cx {
                     None => {
                         return Err(self
                             .err(
-                                page,
                                 "rask::unknown_input",
                                 format!("`(var){name}` does not refer to a declared option or arg"),
                                 entry.span(),
@@ -1545,7 +1468,6 @@ impl Cx {
                     Some(i) if i.kind == InputKind::Flag => {
                         return Err(self
                             .err(
-                                page,
                                 "rask::invalid_value",
                                 format!("flag `{name}` cannot be used as a value; use `if={name}` or `unless={name}`"),
                                 entry.span(),
@@ -1555,7 +1477,6 @@ impl Cx {
                     Some(i) if single && i.spec.as_ref().is_some_and(|s| s.variadic) => {
                         return Err(self
                             .err(
-                                page,
                                 "rask::invalid_value",
                                 format!("variadic `{name}` cannot be used in `env`"),
                                 entry.span(),
@@ -1571,17 +1492,11 @@ impl Cx {
 
     /// Reads an `if=` or `unless=` entry into `cond`, with the entry's span; a node takes at
     /// most one of them.
-    fn cond(
-        &self,
-        entry: &KdlEntry,
-        cond: &mut Option<(Cond, SourceSpan)>,
-        page: Page,
-    ) -> Result<()> {
+    fn cond(&self, entry: &KdlEntry, cond: &mut Option<(Cond, SourceSpan)>) -> Result<()> {
         let key = entry.name().map_or("if", |n| n.value());
         if let Some((existing, first)) = cond {
             let e = if existing.negated == (key == "unless") {
                 self.err(
-                    page,
                     "rask::duplicate",
                     format!("`{key}=` is given more than once"),
                     entry.span(),
@@ -1590,7 +1505,6 @@ impl Cx {
                 .related(*first, FIRST_DEFINED)
             } else {
                 self.err(
-                    page,
                     "rask::invalid_value",
                     "use either `if=` or `unless=`, not both",
                     entry.span(),
@@ -1601,7 +1515,6 @@ impl Cx {
         }
         let flag = entry.value().as_string().ok_or_else(|| {
             self.err(
-                page,
                 "rask::invalid_value",
                 format!("`{key}` must name a flag"),
                 entry.span(),
@@ -1620,7 +1533,7 @@ impl Cx {
 
     /// `env`'s first argument, which must be a valid environment variable name.
     fn env_name(&self, node: &KdlNode) -> Result<String> {
-        let name = self.name_arg(node, Page::Env)?;
+        let name = self.name_arg(node)?;
         let valid = name
             .chars()
             .next()
@@ -1629,7 +1542,6 @@ impl Cx {
         if !valid {
             return Err(self
                 .err(
-                    Page::Env,
                     "rask::invalid_name",
                     format!("`{name}` is not a valid environment variable name"),
                     node.span(),
@@ -1645,12 +1557,7 @@ impl Cx {
         let positional = values.next();
         if let Some(extra) = values.next() {
             return Err(self
-                .err(
-                    Page::Env,
-                    "rask::invalid_value",
-                    "`env` takes one value",
-                    extra.span(),
-                )
+                .err("rask::invalid_value", "`env` takes one value", extra.span())
                 .label(UNEXPECTED_VALUE));
         }
         let mut default = None;
@@ -1658,11 +1565,10 @@ impl Cx {
         for entry in node.entries().iter().filter(|e| e.name().is_some()) {
             match entry.name().map(|n| n.value()) {
                 Some("default") => default = Some(entry),
-                Some("if" | "unless") => self.cond(entry, &mut cond, Page::Env)?,
+                Some("if" | "unless") => self.cond(entry, &mut cond)?,
                 Some(other) => {
                     return Err(self
                         .err(
-                            Page::Env,
                             "rask::unknown_property",
                             format!("unknown property `{other}`"),
                             entry.span(),
@@ -1676,7 +1582,6 @@ impl Cx {
             (Some(_), Some(d)) => {
                 return Err(self
                     .err(
-                        Page::Env,
                         "rask::invalid_value",
                         format!("`env {name}` takes a value or `default=`, not both"),
                         d.span(),
@@ -1686,7 +1591,6 @@ impl Cx {
             (None, None) => {
                 return Err(self
                     .err(
-                        Page::Env,
                         "rask::missing_value",
                         format!("`env {name}` needs a value or `default=`"),
                         node.span(),
@@ -1702,7 +1606,6 @@ impl Cx {
             _ => {
                 return Err(self
                     .err(
-                        Page::Env,
                         "rask::invalid_value",
                         "expected a string or int",
                         entry.span(),
@@ -1716,7 +1619,6 @@ impl Cx {
                 if entry.value().as_string().is_none() {
                     return Err(self
                         .err(
-                            Page::Env,
                             "rask::invalid_value",
                             format!("`({ty})` needs a string"),
                             entry.span(),
@@ -1732,7 +1634,6 @@ impl Cx {
             Some(other) => {
                 return Err(self
                     .err(
-                        Page::Env,
                         "rask::invalid_value",
                         format!("unknown annotation `({other})`; expected `(var)` or `(cmd)`"),
                         entry.span(),
@@ -1749,7 +1650,7 @@ impl Cx {
     }
 
     /// The node's first argument, which must be a string.
-    fn name_arg(&self, node: &KdlNode, page: Page) -> Result<String> {
+    fn name_arg(&self, node: &KdlNode) -> Result<String> {
         node.entries()
             .iter()
             .find(|e| e.name().is_none())
@@ -1757,7 +1658,6 @@ impl Cx {
             .map(str::to_string)
             .ok_or_else(|| {
                 self.err(
-                    page,
                     "rask::missing_value",
                     format!("`{}` needs a name", node.name().value()),
                     node.span(),
@@ -1766,7 +1666,7 @@ impl Cx {
             })
     }
 
-    fn desc(&self, node: &KdlNode, page: Page) -> Result<Option<String>> {
+    fn desc(&self, node: &KdlNode) -> Result<Option<String>> {
         match node
             .entries()
             .iter()
@@ -1778,13 +1678,8 @@ impl Cx {
                 .as_string()
                 .map(|s| Some(s.to_string()))
                 .ok_or_else(|| {
-                    self.err(
-                        page,
-                        "rask::invalid_value",
-                        "`desc` must be a string",
-                        e.span(),
-                    )
-                    .label("not a string")
+                    self.err("rask::invalid_value", "`desc` must be a string", e.span())
+                        .label("not a string")
                 }),
         }
     }

@@ -5,7 +5,7 @@ use miette::{NamedSource, SourceSpan};
 
 use crate::cli::BUILTINS;
 use crate::config::{Analysis, Cond, EnvValue, Input, InputKind, PieceValue, Step, Task};
-use crate::diagnostic::{Diagnostic, Page, Severity};
+use crate::diagnostic::{Diagnostic, Severity};
 use crate::invocation;
 
 /// Every problem that parsing accepts in the analyzed config. `changed` globs are checked in
@@ -18,7 +18,6 @@ pub fn lint(analysis: &Analysis) -> Vec<Diagnostic> {
             out.push(
                 Diagnostic::at(
                     Severity::Error,
-                    Page::Hook,
                     "rask::invalid_glob",
                     format!("invalid glob `{glob}`"),
                     *span,
@@ -38,12 +37,12 @@ pub fn lint(analysis: &Analysis) -> Vec<Diagnostic> {
             }
         }
         if task.group.is_none() && BUILTINS.contains(&task.name.as_str()) {
-            out.push(shadowed(Page::Task, "task", &task.name, task.span, src));
+            out.push(shadowed("task", &task.name, task.span, src));
         }
     }
     for group in &config.groups {
         if BUILTINS.contains(&group.name.as_str()) {
-            out.push(shadowed(Page::Group, "group", &group.name, group.span, src));
+            out.push(shadowed("group", &group.name, group.span, src));
         }
     }
     for hook in &config.hooks {
@@ -57,7 +56,6 @@ pub fn lint(analysis: &Analysis) -> Vec<Diagnostic> {
                 out.push(
                     Diagnostic::at(
                         Severity::Error,
-                        Page::Hook,
                         "rask::call_value",
                         format!("hook `{}` cannot run `{}`", hook.name, task.cli_name()),
                         entry.span,
@@ -99,7 +97,6 @@ fn unused_input(input: &Input, src: &NamedSource<String>) -> Diagnostic {
     };
     Diagnostic::at(
         Severity::Warning,
-        Page::Inputs,
         "rask::unused_input",
         format!("`{name}` is declared but never used"),
         input.span,
@@ -109,16 +106,9 @@ fn unused_input(input: &Input, src: &NamedSource<String>) -> Diagnostic {
     .help(format!("refer to it with {how}, or remove it"))
 }
 
-fn shadowed(
-    page: Page,
-    kind: &str,
-    name: &str,
-    span: SourceSpan,
-    src: &NamedSource<String>,
-) -> Diagnostic {
+fn shadowed(kind: &str, name: &str, span: SourceSpan, src: &NamedSource<String>) -> Diagnostic {
     Diagnostic::at(
         Severity::Warning,
-        page,
         "rask::shadowed_builtin",
         format!("{kind} `{name}` is shadowed by a built-in command"),
         span,

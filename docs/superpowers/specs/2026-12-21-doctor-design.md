@@ -16,14 +16,15 @@ the installed git hooks.
 
 The checks are built as a list of diagnostics, not as printing code, so that a future rask
 language server can show the same diagnostics in an editor. Rich miette output is part of the
-goal: specific labels, a second location where it helps, error codes and links to the docs.
+goal: specific labels, a second location where it helps, and error codes. (Links to the docs
+were dropped in review: a URL per diagnostic has to be kept in sync with the site.)
 
 ## Goals
 
 - `rask doctor`: report every error and warning in `rask.kdl` and its environment, rendered
   with miette; exit 1 if there is any error, 0 otherwise.
 - Loading `rask.kdl` for any command reports every error, not only the first.
-- Diagnostics are data (severity, code, message, labels, help, docs URL) produced by a
+- Diagnostics are data (severity, code, message, labels, help) produced by a
   library function, usable later by a language server.
 
 ## Non-goals and anti-goals
@@ -93,8 +94,6 @@ Each diagnostic carries:
 - optional secondary labels where a second place explains the error (e.g. `first defined
   here` for duplicates);
 - optional help (existing help texts are kept);
-- a docs URL: the reference page of the node involved under
-  `https://yudai-nkt.github.io/rask/config/...` (or the CLI page for hook installation).
 
 Outside a git repository the hook checks are skipped; if `rask.kdl` declares hooks, one
 warning says they cannot be installed there (designer's call).
@@ -126,6 +125,6 @@ The docs ship in a separate PR, merged when the version with `doctor` is release
 - The diagnostic type's name and module, and how `ConfigError` and `parse_str` change (tests
   currently assert on `parse_str(...).unwrap_err()`; a helper returning the first error keeps
   them short).
-- Exact codes, label texts and the URL for each diagnostic.
+- Exact codes and label texts for each diagnostic.
 - miette's handler settings (colors when stderr is not a terminal).
 - Detecting an out-of-date shim (compare with what `install` would write now).

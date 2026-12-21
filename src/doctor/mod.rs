@@ -7,7 +7,7 @@ use std::path::Path;
 use miette::NamedSource;
 
 use crate::config::{self, Config};
-use crate::diagnostic::{self, Diagnostic, Page, Severity};
+use crate::diagnostic::{self, Diagnostic, Severity};
 use crate::hooks::{self, HookError, ShimState};
 
 const INSTALL_HELP: &str = "run `rask hook install`";
@@ -26,7 +26,6 @@ pub fn hook_diagnostics(
         Err(HookError::NotGitRepo) if !hook_names.is_empty() => {
             return vec![Diagnostic::spanless(
                 Severity::Warning,
-                Page::CliHooks,
                 "rask::hooks_outside_git",
                 "rask.kdl declares hooks, but this is not a git repository, so they cannot be \
                  installed",
@@ -36,7 +35,6 @@ pub fn hook_diagnostics(
         Err(e) => {
             return vec![Diagnostic::spanless(
                 Severity::Warning,
-                Page::CliHooks,
                 "rask::hooks_unchecked",
                 format!("could not check git hooks: {e}"),
             )];
@@ -46,7 +44,7 @@ pub fn hook_diagnostics(
     for (name, path, state) in status {
         let warn = |code, message: String, label: &str, help: String| {
             let span = config.hook(&name).expect("hook in config").span;
-            Diagnostic::at(Severity::Warning, Page::CliHooks, code, message, span, src)
+            Diagnostic::at(Severity::Warning, code, message, span, src)
                 .label(label)
                 .help(help)
         };
@@ -75,7 +73,6 @@ pub fn hook_diagnostics(
             ShimState::Leftover => out.push(
                 Diagnostic::spanless(
                     Severity::Warning,
-                    Page::CliHooks,
                     "rask::hook_leftover",
                     format!("`{shown}` was installed by rask but rask.kdl has no `hook {name}`"),
                 )
