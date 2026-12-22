@@ -89,8 +89,11 @@ task check-version desc="check a release tag against Cargo.toml" {
 group docs desc="documentation site" {
   // Needs VHS (aqua), ffmpeg and the Maple Mono NL font; see website/demo/hero.tape.
   task demo desc="record the home page demo into website/static/demo" {
-    run "cargo build --locked"
+    // The tape runs target/debug/rask, wherever Cargo is configured to build.
+    run "cargo build --locked --target-dir target"
     run "vhs website/demo/hero.tape"
+    // Start empty, so a failed run leaves no half-updated pair behind.
+    run "rm -rf website/static/demo"
     run "mkdir -p website/static/demo"
     run "ffmpeg -y -loglevel error -i website/demo/hero.webm -vf fps=15 -c:v libwebp_anim -lossless 0 -q:v 70 -loop 0 -an website/static/demo/hero.webp"
     run "ffmpeg -y -loglevel error -sseof -0.5 -i website/demo/hero.webm -frames:v 1 -c:v libwebp -q:v 80 website/static/demo/hero-still.webp"

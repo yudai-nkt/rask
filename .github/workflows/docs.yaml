@@ -59,7 +59,7 @@ jobs:
         with:
           aqua_version: v2.66.2
       # The demo's recording needs ffmpeg (VHS encodes with it) and the font the tape names.
-      - name: Install ffmpeg
+      - name: Install ffmpeg and fontconfig
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends ffmpeg fontconfig
