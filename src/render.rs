@@ -3,7 +3,7 @@
 use crate::config::{CallValue, Cond, Config, EnvValue, PieceValue, Run, Step, Task, TaskCall};
 use crate::invocation::{self, UsageError, Value, Values};
 
-/// One command string per `run`: the base as written, then each included `opt`/`pos` value
+/// One command string per `run`: the base as written, then each included `arg` value
 /// shell-quoted, in written order.
 pub fn render(task: &Task, values: &Values) -> Vec<String> {
     task.runs().map(|run| render_run(run, values)).collect()

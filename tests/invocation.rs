@@ -58,7 +58,7 @@ fn double_dash_makes_rest_positional() {
 #[test]
 fn reports_missing_required() {
     let c = parse_str(
-        "task b { arg target string; arg extra string default=#null; run \"x\" }",
+        "task b { pos target string; pos extra string default=#null; run \"x\" }",
         "rask.kdl",
     )
     .unwrap();
@@ -73,7 +73,7 @@ fn reports_missing_required() {
 fn usage_errors() {
     use clap::error::ErrorKind as K;
     let c = parse_str(
-        "task a { flag w; option j int default=#null; option m string default=\"a\" { choices a b }; arg x string default=#null; run \"x\" }",
+        "task a { flag w; opt j int default=#null; opt m string default=\"a\" { choices a b }; pos x string default=#null; run \"x\" }",
         "rask.kdl",
     )
     .unwrap();

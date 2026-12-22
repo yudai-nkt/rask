@@ -2,7 +2,7 @@ mod common;
 use common::{project, rask};
 use predicates::prelude::*;
 
-const UNUSED_OPTION: &str = "task t {\n  option x string default=\"a\"\n  run \"true\"\n}\n";
+const UNUSED_OPT: &str = "task t {\n  opt x string default=\"a\"\n  run \"true\"\n}\n";
 
 #[test]
 fn clean_config_says_no_problems_on_stdout() {
@@ -17,7 +17,7 @@ fn clean_config_says_no_problems_on_stdout() {
 
 #[test]
 fn warnings_only_exit_zero() {
-    let d = project(UNUSED_OPTION);
+    let d = project(UNUSED_OPT);
     rask(d.path())
         .arg("doctor")
         .assert()
@@ -42,7 +42,7 @@ fn errors_exit_one_and_are_all_listed() {
 #[test]
 fn hook_value_error_is_reported_by_doctor_only() {
     let d = project(
-        "task ok { run \"true\" }\ntask t {\n  arg a string\n  run \"true\"\n}\nhook pre-commit {\n  call t\n}\n",
+        "task ok { run \"true\" }\ntask t {\n  pos a string\n  run \"true\"\n}\nhook pre-commit {\n  call t\n}\n",
     );
     rask(d.path()).arg("ok").assert().success();
     rask(d.path())
@@ -64,7 +64,7 @@ fn no_config_exits_two() {
 
 #[test]
 fn piped_output_has_no_ansi() {
-    let d = project(UNUSED_OPTION);
+    let d = project(UNUSED_OPT);
     rask(d.path())
         .arg("doctor")
         .assert()
@@ -102,7 +102,7 @@ fn help_lists_doctor() {
 #[test]
 fn mixed_summary_and_errors_come_first() {
     let d = project(
-        "task a {\n  option x string default=\"a\"\n  option y string default=\"b\"\n  run \"true\"\n}\ntask b { call nope }\n",
+        "task a {\n  opt x string default=\"a\"\n  opt y string default=\"b\"\n  run \"true\"\n}\ntask b { call nope }\n",
     );
     let out = rask(d.path()).arg("doctor").assert().code(1);
     let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();

@@ -82,7 +82,7 @@ pub enum Step {
     Call(TaskCall),
 }
 
-/// `if=<flag>` or `unless=<flag>` on `opt`, `pos` or `env`.
+/// `if=<flag>` or `unless=<flag>` on `arg` or `env`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cond {
     pub flag: String,
@@ -114,7 +114,7 @@ pub struct EnvVar {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EnvValue {
     Literal(String),
-    /// `(var)<name>`: a reference to an option or arg.
+    /// `(var)<name>`: a reference to an opt or pos input.
     Var(String),
     /// `(cmd)"<command>"`: the command's standard output.
     Cmd(String),
@@ -159,8 +159,8 @@ impl Task {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputKind {
     Flag,
-    Option,
-    Arg,
+    Opt,
+    Pos,
 }
 
 #[derive(Debug, Clone)]
@@ -170,7 +170,7 @@ pub struct Input {
     pub desc: Option<String>,
     /// `None` if and only if `kind` is [`InputKind::Flag`].
     pub spec: Option<ValueSpec>,
-    /// The `flag`, `option` or `arg` node.
+    /// The `flag`, `opt` or `pos` node.
     pub span: SourceSpan,
 }
 
@@ -201,25 +201,18 @@ pub struct Run {
     pub pieces: Vec<Piece>,
 }
 
-/// One `opt` or `pos` child of `run`, appended to the command in written order.
+/// One `arg` child of `run`, appended to the command in written order.
 #[derive(Debug, Clone)]
 pub struct Piece {
-    pub kind: PieceKind,
     pub values: Vec<PieceValue>,
     /// `if=`/`unless=`: the piece is included only when the condition holds.
     pub cond: Option<Cond>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PieceKind {
-    Opt,
-    Pos,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PieceValue {
     Literal(String),
-    /// `(var)<name>`: a reference to an option or arg.
+    /// `(var)<name>`: a reference to an opt or pos input.
     Var(String),
 }
 
@@ -236,7 +229,7 @@ pub struct Hook {
     pub span: SourceSpan,
 }
 
-/// `call <name> <arg values>... <flag-or-option>=<value>...` inside a hook or a task.
+/// `call <name> <pos values>... <flag-or-opt>=<value>...` inside a hook or a task.
 #[derive(Debug, Clone)]
 pub struct TaskCall {
     /// The callee's full name (`fmt.rust`), resolved from where the call is written.

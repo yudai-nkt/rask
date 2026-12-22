@@ -9,28 +9,28 @@ pub const SPEC_EXAMPLE: &str = r#"task lint desc="run lint command" {
 
 task fmt desc="format files" {
   flag write desc="overwrite files"
-  option config string default=#null desc="path to config file"
-  option mode string default="check" desc="run mode" {
+  opt config string default=#null desc="path to config file"
+  opt mode string default="check" desc="run mode" {
     choices check fix
   }
-  arg paths string variadic=#true default="src/" desc="files to format"
+  pos paths string variadic=#true default="src/" desc="files to format"
 
   run "npx oxfmt" {
-    opt "--overwrite" if=write
-    opt "--config" (var)config
-    pos (var)paths
+    arg "--overwrite" if=write
+    arg "--config" (var)config
+    arg (var)paths
   }
 }
 
 task test desc="run tests" {
   flag release desc="test in release mode"
   flag nocapture desc="show test output"
-  arg filter string default=#null desc="test name filter"
+  pos filter string default=#null desc="test name filter"
 
   run "cargo test" {
-    opt "--release" if=release
-    pos (var)filter
-    opt "--" "--nocapture" if=nocapture
+    arg "--release" if=release
+    arg (var)filter
+    arg "--" "--nocapture" if=nocapture
   }
 }
 

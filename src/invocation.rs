@@ -52,13 +52,13 @@ pub fn task_command(task: &Task) -> Command {
         }
         arg = match (input.kind, &input.spec) {
             (InputKind::Flag, _) => arg.long(input.name.clone()).action(ArgAction::SetTrue),
-            (InputKind::Option, _) => arg
+            (InputKind::Opt, _) => arg
                 .long(input.name.clone())
                 .value_name(input.name.clone())
                 .num_args(1)
                 .action(ArgAction::Set)
                 .value_parser(clap::value_parser!(String)),
-            (InputKind::Arg, spec) => {
+            (InputKind::Pos, spec) => {
                 let variadic = spec.as_ref().is_some_and(|s| s.variadic);
                 arg.value_name(input.name.clone())
                     .num_args(if variadic {

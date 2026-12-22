@@ -19,18 +19,18 @@ fn errors_in_two_tasks_are_both_reported() {
 
 #[test]
 fn two_bad_children_of_one_task_are_both_reported() {
-    let errs = errors("task t { option o; env 1 \"x\"; run \"y\" }");
+    let errs = errors("task t { opt o; env 1 \"x\"; run \"y\" }");
     assert_eq!(errs.len(), 2);
-    assert!(errs[0].message.contains("`option` needs a type"));
+    assert!(errs[0].message.contains("`opt` needs a type"));
     assert!(errs[1].message.contains("`env` needs a name"));
 }
 
 #[test]
 fn broken_input_does_not_cascade_to_var_reference() {
-    // `option o` lacks a type; `(var)o` must not also be reported
-    let errs = errors("task t { option o; run \"x\" { pos (var)o } }");
+    // `opt o` lacks a type; `(var)o` must not also be reported
+    let errs = errors("task t { opt o; run \"x\" { arg (var)o } }");
     assert_eq!(errs.len(), 1);
-    assert!(errs[0].message.contains("`option` needs a type"));
+    assert!(errs[0].message.contains("`opt` needs a type"));
 }
 
 #[test]

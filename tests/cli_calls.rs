@@ -4,7 +4,7 @@ use common::{project, rask};
 #[test]
 fn dry_run_expands_calls() {
     let p = project(
-        r#"task fmt { flag check; run "cargo fmt" { opt "--check" if=check } }
+        r#"task fmt { flag check; run "cargo fmt" { arg "--check" if=check } }
 task pin { env T default=(cmd)"gh auth token"; run "pinact run" }
 task check { env CI "1"; call fmt check=#true; call pin; run "echo done" }"#,
     );
@@ -91,7 +91,7 @@ task c { call a; run #"printf %s "${A-unset}""# }"##,
 
 #[test]
 fn callee_uses_its_own_defaults() {
-    let kdl = r#"task a { option m string default="d"; run "echo" { pos (var)m } }
+    let kdl = r#"task a { opt m string default="d"; run "echo" { arg (var)m } }
 task c { call a }
 task c2 { call a m="x" }"#;
     assert_eq!(stdout_of(kdl, &["c"]), "d\n");

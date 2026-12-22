@@ -26,7 +26,7 @@ fn lists_tasks_as_json_on_stderr() {
     );
     assert_eq!(
         fmt["inputs"][3],
-        serde_json::json!({"kind":"arg","name":"paths","cli":"<paths>...","type":"string","required":false,"default":["src/"],"variadic":true,"choices":[],"desc":"files to format"})
+        serde_json::json!({"kind":"pos","name":"paths","cli":"<paths>...","type":"string","required":false,"default":["src/"],"variadic":true,"choices":[],"desc":"files to format"})
     );
 }
 
@@ -42,7 +42,7 @@ fn no_interactive_flag_lists_too() {
 
 #[test]
 fn missing_required_non_tty_errors_without_prompting() {
-    let p = project("task b { arg target string; run \"echo built\" }");
+    let p = project("task b { pos target string; run \"echo built\" }");
     rask(p.path())
         .arg("b")
         .timeout(std::time::Duration::from_secs(5))

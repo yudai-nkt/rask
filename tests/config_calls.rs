@@ -18,7 +18,7 @@ fn shape(step: &Step) -> String {
 #[test]
 fn parses_calls_in_order() {
     let cfg = ok(r#"task a { run "x" }
-task b { flag f; arg p string default="d"; run "y" }
+task b { flag f; pos p string default="d"; run "y" }
 task c { run "one"; call a; call b "v" f=#true; run "two" }"#);
     let shapes: Vec<_> = cfg.task("c").unwrap().steps.iter().map(shape).collect();
     assert_eq!(
@@ -70,13 +70,13 @@ fn rejects_unknown_input_in_call() {
     assert!(
         err("task b { run \"y\" }\ntask c { call b x=#true }")
             .message
-            .contains("task `b` has no flag or option `x`")
+            .contains("task `b` has no flag or opt `x`")
     );
 }
 
 #[test]
 fn rejects_missing_required_arg_in_call() {
-    let m = err("task b { arg p string; run \"y\" }\ntask c { call b }").message;
+    let m = err("task b { pos p string; run \"y\" }\ntask c { call b }").message;
     assert!(m.contains("`call b`"), "{m}");
     assert!(m.contains("missing required input: p"), "{m}");
 }
@@ -84,7 +84,7 @@ fn rejects_missing_required_arg_in_call() {
 #[test]
 fn rejects_bad_value_in_call() {
     assert!(
-        err("task b { option n int; run \"y\" }\ntask c { call b n=\"x\" }")
+        err("task b { opt n int; run \"y\" }\ntask c { call b n=\"x\" }")
             .message
             .contains("`x` is not an int (for `n`)")
     );

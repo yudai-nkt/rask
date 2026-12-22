@@ -9,7 +9,7 @@ fn ok(src: &str) -> rask::config::Config {
 }
 
 const FMT: &str = r#"group fmt desc="formatters" {
-  task rust desc="format Rust" { flag check; run "cargo fmt" { opt "--check" if=check } }
+  task rust desc="format Rust" { flag check; run "cargo fmt" { arg "--check" if=check } }
   task sh { run "shfmt" }
 }
 "#;
@@ -66,7 +66,7 @@ fn hook_calls_group_task_with_props() {
             "{FMT}hook pre-commit {{ call fmt.rust nope=#true }}"
         ))
         .message
-        .contains("task `fmt.rust` has no flag or option `nope`")
+        .contains("task `fmt.rust` has no flag or opt `nope`")
     );
 }
 

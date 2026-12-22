@@ -81,7 +81,7 @@ mod env {
         let c = parse_str(
             r#"task t {
   flag ci
-  option level string default=#null
+  opt level string default=#null
   env A "x"
   env B (var)level
   env C "1" if=ci
@@ -167,7 +167,7 @@ mod calls {
         );
         assert_eq!(
             label(
-                "task t { flag w; option n int; arg p string; run \"x\" }\ntask c { call t \"a b\" n=3 w=#false }"
+                "task t { flag w; opt n int; pos p string; run \"x\" }\ntask c { call t \"a b\" n=3 w=#false }"
             ),
             "t 'a b' --n 3"
         );
@@ -223,14 +223,14 @@ fn render_src(src: &str, args: &[&str]) -> Vec<String> {
 
 #[test]
 fn unless_includes_piece_only_when_flag_is_off() {
-    let src = "task sh { flag check; run \"shfmt\" { opt \"-d\" if=check; opt \"-w\" unless=check; pos \"scripts\" } }";
+    let src = "task sh { flag check; run \"shfmt\" { arg \"-d\" if=check; arg \"-w\" unless=check; arg \"scripts\" } }";
     assert_eq!(render_src(src, &[]), ["shfmt -w scripts"]);
     assert_eq!(render_src(src, &["--check"]), ["shfmt -d scripts"]);
 }
 
 #[test]
 fn unless_piece_with_null_var_is_dropped() {
-    let src = "task t { flag f; option o string default=#null; run \"x\" { pos (var)o unless=f } }";
+    let src = "task t { flag f; opt o string default=#null; run \"x\" { arg (var)o unless=f } }";
     assert_eq!(render_src(src, &[]), ["x"]);
     assert_eq!(render_src(src, &["--o", "v"]), ["x v"]);
     assert_eq!(render_src(src, &["--o", "v", "--f"]), ["x"]);
