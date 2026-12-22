@@ -1,4 +1,22 @@
 {{ define "main" }}
-<h1 class="visually-hidden">{{ site.Title }}</h1>
+<header class="hero">
+  <h1><span>A task runner</span> <span>configured in <span class="hero-accent">KDL</span></span></h1>
+  <p class="hero-lead">For humans and coding agents.</p>
+  <p class="hero-actions">
+    <code class="hero-install"><span aria-hidden="true">$ </span>cargo install rask-cli</code>
+    <a href="{{ (site.GetPage "/getting-started").RelPermalink }}">Get started →</a>
+  </p>
+  {{- /* Recorded by `rask docs demo`; left out when it has not been run. */}}
+  {{- if and (os.FileExists "static/demo/hero.webp") (os.FileExists "static/demo/hero-still.webp") }}
+  <figure class="hero-demo">
+    <picture>
+      <source media="(prefers-reduced-motion: reduce)" srcset="{{ "demo/hero-still.webp" | relURL }}">
+      {{- /* Keep width and height in sync with Set Width and Set Height in website/demo/hero.tape. */}}
+      <img src="{{ "demo/hero.webp" | relURL }}" width="1200" height="720"
+        alt="A terminal running rask --dry-run: the task picker opens, is filtered to fmt rust, the check flag is answered yes, and rask prints cargo fmt --check instead of running it.">
+    </picture>
+  </figure>
+  {{- end }}
+</header>
 {{ .Content }}
 {{ end }}
