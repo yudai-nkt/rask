@@ -18,7 +18,7 @@ name positional arguments key=value {
 
 - Values are typed: strings (quotes are optional for plain words), numbers, `#true`,
   `#false` and `#null`.
-- A value can carry a type annotation in parentheses. rask makes heavy use of this feature, such as `(var)paths` and `(cmd)"gh auth login"`.
+- A value can carry a type annotation in parentheses. rask makes heavy use of this feature, such as `(var)paths` and `(cmd)"gh auth token"`.
 - Children are an ordered list, and a name may appear any number of times.
 - `//` starts a comment, and `/-` comments out a whole node with its children.
 
