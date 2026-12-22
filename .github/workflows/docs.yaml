@@ -1,8 +1,10 @@
 name: Docs
 
 # Builds the documentation site (website/) on pull requests, and builds and deploys it to
-# GitHub Pages on pushes to main. Only changes to what the site is made of trigger it; changes
-# to rask itself (src/, Cargo.*) are left to ci.yaml, and the next site change rebuilds with them.
+# GitHub Pages on pushes to main. Each build also records the home page demo with VHS; the
+# recording is generated here, never committed. Only changes to what the site is made of
+# trigger it; changes to rask itself (src/, Cargo.*) are left to ci.yaml, and the next site
+# change rebuilds with them.
 on:
   push:
     branches: [main]
@@ -56,6 +58,25 @@ jobs:
       - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
         with:
           aqua_version: v2.66.2
+      # The demo's recording needs ffmpeg (VHS encodes with it) and the font the tape names.
+      - name: Install ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg fontconfig
+      - name: Install Maple Mono NL
+        env:
+          VERSION: v7.9
+          ARCHIVE: MapleMonoNL-TTF.zip
+          SHA256: 2f7f702a121cd910751849dde76f431d81a5be1618507f5724606d3147028b88
+        run: |
+          curl -fsSLo "$RUNNER_TEMP/$ARCHIVE" "https://github.com/subframe7536/maple-font/releases/download/$VERSION/$ARCHIVE"
+          echo "$SHA256  $RUNNER_TEMP/$ARCHIVE" | sha256sum -c -
+          mkdir -p ~/.local/share/fonts/maple-mono-nl
+          unzip -o -j "$RUNNER_TEMP/$ARCHIVE" '*.ttf' -d ~/.local/share/fonts/maple-mono-nl
+          fc-cache -f
+          fc-match "Maple Mono NL" | grep -q MapleMonoNL
+      - name: Record the demo
+        run: rask docs demo
       # Pull requests and runs on other branches only check that the site builds.
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
