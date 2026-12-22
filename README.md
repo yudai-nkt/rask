@@ -6,7 +6,7 @@ A task runner configured in [KDL](https://kdl.dev), for humans and coding agents
 
 - **Readable task definitions.** Tasks are written in KDL, so a `rask.kdl` reads like a
   list of the commands it runs.
-- **Flexible through flags, options and args.** A task declares its inputs, and they
+- **Ergonomic through various types of inputs.** A task declares its inputs, and they
   switch and fill in the words of its commands.
 - **Interactive when you forget.** Run `rask` alone in a terminal to pick a task from a
   list; it asks for any input the task needs.
