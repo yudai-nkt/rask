@@ -64,7 +64,7 @@ reduced motion. A `<picture>` can switch to a still image with a media query alo
 **Hero** (`website/layouts/home.html`, styles in `website/assets/style.css`), centred in the
 48rem column:
 
-- `<h1>`: "A task runner configured in KDL", at 2.25rem on two lines ("A task runner" /
+- `<h1>`: "A task runner configured in KDL", at 2.5rem on two lines ("A task runner" /
   "configured in KDL"), with "KDL" underlined in the accent colour. It replaces today's
   visually hidden `<h1>`.
 - A line below: "For humans and coding agents."
