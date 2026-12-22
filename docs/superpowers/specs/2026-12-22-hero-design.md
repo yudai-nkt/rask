@@ -121,8 +121,8 @@ conflict with #24, which edits the same file. The user may revisit this at revie
 ## Left to the builder
 
 - Frame size, font size and typing speed in the tape:
-  - Width 1200 at font size 26: shown at 36rem (576px), the text is about 12.5px, at about
-    2× density.
+  - Width 1200 at font size 24 and padding 24: shown at 36rem (576px), the text is about
+    11.5px, at about 2× density, and the picker's whole task list fits on one page.
   - Height: measured from the picker's rows in a first recording, plus padding.
   - Length about 10 s, enough for the flow at a normal pace. Size about 500 KB, a guide
     for an image in the first view, to revisit once the real size is known.
