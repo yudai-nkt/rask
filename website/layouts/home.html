@@ -1,9 +1,9 @@
 {{ define "main" }}
 <header class="hero">
-  <h1>A task runner configured in <span class="hero-accent">KDL</span></h1>
+  <h1><span>A task runner</span> <span>configured in <span class="hero-accent">KDL</span></span></h1>
   <p class="hero-lead">For humans and coding agents.</p>
   <p class="hero-actions">
-    <code>cargo install rask-cli</code>
+    <code class="hero-install"><span aria-hidden="true">$ </span>cargo install rask-cli</code>
     <a href="{{ (site.GetPage "/getting-started").RelPermalink }}">Get started →</a>
   </p>
   {{- /* Recorded by `rask docs demo`; left out when it has not been run. */}}

@@ -34,8 +34,9 @@ Three layouts were mocked up
   panel.
 - **C: terminal.** A centred headline over a large picker screen.
 
-**Chosen:** B's layout with C's content. The headline is left-aligned on one line, with the
-install command, and the panel shows the picker instead of `rask.kdl`.
+**Chosen:** C, the terminal. The user first chose B's layout with C's content, then switched
+to C's layout as well after seeing it at desktop width: the hero is centred, the headline
+breaks over two lines, and the recording spans the column below it.
 
 For the panel, the format had to be an animated WebP or an animated SVG. The user chose an
 animated WebP, recorded with VHS and converted with ffmpeg from WebM. The options weighed:
@@ -58,15 +59,16 @@ reduced motion. A `<picture>` can switch to a still image with a media query alo
 
 ## Design
 
-**Hero** (`website/layouts/home.html`, styles in `website/assets/style.css`), in the 48rem
-column:
+**Hero** (`website/layouts/home.html`, styles in `website/assets/style.css`), centred in the
+48rem column:
 
-- `<h1>`: "A task runner configured in KDL", with "KDL" underlined in the accent colour, as
-  links are. It replaces today's visually hidden `<h1>`.
+- `<h1>`: "A task runner configured in KDL", at 3rem on two lines ("A task runner" /
+  "configured in KDL"), with "KDL" underlined in the accent colour. It replaces today's
+  visually hidden `<h1>`.
 - A line below: "For humans and coding agents."
-- The install command `cargo install rask-cli` and a "Get started" link to
-  `getting-started.md`.
-- The recording, in a frame like a code block:
+- The install command `cargo install rask-cli` in a bordered box with a `$` prompt (no copy
+  button, since the page has no script), and a "Get started" link to `getting-started.md`.
+- The recording, across the full column, in a frame with rounded corners and a shadow:
   `<picture><source media="(prefers-reduced-motion: reduce)" srcset="…still…"><img …animated…></picture>`.
   The `<img>` has `width`/`height` so nothing shifts as it loads. Its `alt` describes the
   flow.
