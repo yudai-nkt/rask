@@ -146,7 +146,6 @@ h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
 :not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
 pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 6px; border: 1px solid var(--border); line-height: 1.5; }
-pre, .chroma { background: var(--code-bg) !important; }
 table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 1rem 0; }
 th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
 blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--accent); color: var(--muted); }
@@ -164,35 +163,65 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
   clip-path: inset(50%); white-space: nowrap;
 }
 
-/* Syntax highlighting: the site's own Chroma palette, drawn from the logo's two colors. Node
-   names take the brand green (#96f570 on dark; the same OKLCH hue, 137.6°, darkened on light)
-   and strings the ink, as the wordmark's green "r" and ink "ask"; constants take the brand
-   hue's complement (317.6°) as the one counterpoint. Every color meets 4.5:1 on --code-bg. */
+/* Syntax highlighting: Catppuccin Latte (https://catppuccin.com) on light and Everforest Dark
+   (https://github.com/sainnhe/everforest, medium contrast) on dark, each as the theme gives it,
+   mapped onto the token classes Chroma emits for this site's languages. */
 :root {
-  --hl-node: #287900;
-  --hl-string: var(--fg);
-  --hl-value: #8e4fa1;
-  --hl-comment: #646b66;
+  --hl-bg: #eff1f5;
+  --hl-fg: #4c4f69;
+  --hl-node: #04a5e5;
+  --hl-attr: #1e66f5;
+  --hl-key: #4c4f69;
+  --hl-tag: #8839ef;
+  --hl-string: #40a02b;
+  --hl-const: #fe640b;
+  --hl-var: #dc8a78;
+  --hl-builtin: #04a5e5;
+  --hl-op: #04a5e5;
+  --hl-op-weight: 700;
+  --hl-punct: #4c4f69;
+  --hl-comment: #9ca0b0;
+  --hl-del: #d20f39;
+  --hl-ins: #40a02b;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --hl-node: #96f570;
-    --hl-value: #eab4fb;
-    --hl-comment: #8a938c;
+    --hl-bg: #2d353b;
+    --hl-fg: #d3c6aa;
+    --hl-node: #e67e80;
+    --hl-attr: #83c092;
+    --hl-key: #7fbbb3;
+    --hl-tag: #7fbbb3;
+    --hl-string: #a7c080;
+    --hl-const: #d699b6;
+    --hl-var: #7fbbb3;
+    --hl-builtin: #e69875;
+    --hl-op: #859289;
+    --hl-op-weight: 400;
+    --hl-punct: #859289;
+    --hl-comment: #859289;
+    --hl-del: #e67e80;
+    --hl-ins: #a7c080;
   }
 }
-.chroma { color: var(--fg); -webkit-text-size-adjust: none; }
+pre, .chroma { background: var(--hl-bg) !important; }
+.chroma { color: var(--hl-fg); -webkit-text-size-adjust: none; }
 .chroma .line { display: flex; }
-/* Node names (KDL), keywords, tags and the shell prompt. */
-.chroma :is(.nl, .k, .kd, .kn, .kr, .nt, .nf, .gp) { color: var(--hl-node); font-weight: 600; }
-/* Strings. */
+/* Node names (KDL) and keywords. */
+.chroma :is(.nl, .k, .kd, .kn, .kr) { color: var(--hl-node); }
+/* Properties (`if=`), keys (TOML) and tags (YAML, JSON). */
+.chroma .na { color: var(--hl-attr); }
+.chroma .nx { color: var(--hl-key); }
+.chroma .nt { color: var(--hl-tag); }
 .chroma :is(.s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sx, .sr, .ss, .dl) { color: var(--hl-string); }
 /* Constants and numbers. */
-.chroma :is(.kc, .m, .mb, .mf, .mh, .mi, .il, .mo) { color: var(--hl-value); }
-/* Properties, punctuation, operators and command output recede. */
-.chroma :is(.na, .o, .ow, .p, .go) { color: var(--muted); }
+.chroma :is(.kc, .m, .mb, .mf, .mh, .mi, .il, .mo) { color: var(--hl-const); }
+.chroma .nv { color: var(--hl-var); }
+.chroma .nb { color: var(--hl-builtin); }
+.chroma :is(.o, .ow) { color: var(--hl-op); font-weight: var(--hl-op-weight); }
+.chroma .p { color: var(--hl-punct); }
 .chroma :is(.c, .c1, .cm, .ch, .cs, .cp, .cpf) { color: var(--hl-comment); font-style: italic; }
-.chroma .gd { color: #b42318; }
-.chroma .gi { color: var(--hl-node); }
+.chroma .gd { color: var(--hl-del); }
+.chroma .gi { color: var(--hl-ins); }
 /* Chroma's console lexer marks blank output lines as errors; they are not. */
 .chroma .err { background: none; color: inherit; }
