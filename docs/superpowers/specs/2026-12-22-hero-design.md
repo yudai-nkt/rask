@@ -36,7 +36,9 @@ Three layouts were mocked up
 
 **Chosen:** C, the terminal. The user first chose B's layout with C's content, then switched
 to C's layout as well after seeing it at desktop width: the hero is centred, the headline
-breaks over two lines, and the recording spans the column below it.
+breaks over two lines, and the recording sits below it. The user then asked for a smaller
+headline, less space above it and a smaller recording, so the whole hero fits in the first
+view at 1280×800.
 
 For the panel, the format had to be an animated WebP or an animated SVG. The user chose an
 animated WebP, recorded with VHS and converted with ffmpeg from WebM. The options weighed:
@@ -62,13 +64,14 @@ reduced motion. A `<picture>` can switch to a still image with a media query alo
 **Hero** (`website/layouts/home.html`, styles in `website/assets/style.css`), centred in the
 48rem column:
 
-- `<h1>`: "A task runner configured in KDL", at 3rem on two lines ("A task runner" /
+- `<h1>`: "A task runner configured in KDL", at 2.25rem on two lines ("A task runner" /
   "configured in KDL"), with "KDL" underlined in the accent colour. It replaces today's
   visually hidden `<h1>`.
 - A line below: "For humans and coding agents."
 - The install command `cargo install rask-cli` in a bordered box with a `$` prompt (no copy
   button, since the page has no script), and a "Get started" link to `getting-started.md`.
-- The recording, across the full column, in a frame with rounded corners and a shadow:
+- The recording, centred and at most 36rem wide, in a frame with rounded corners and a
+  shadow:
   `<picture><source media="(prefers-reduced-motion: reduce)" srcset="…still…"><img …animated…></picture>`.
   The `<img>` has `width`/`height` so nothing shifts as it loads. Its `alt` describes the
   flow.
@@ -118,8 +121,8 @@ conflict with #24, which edits the same file. The user may revisit this at revie
 ## Left to the builder
 
 - Frame size, font size and typing speed in the tape:
-  - Width 1200 at font size 26: shown in the 728px column, the text is about 16px, the
-    size of the body text, at 1.65× density.
+  - Width 1200 at font size 26: shown at 36rem (576px), the text is about 12.5px, at about
+    2× density.
   - Height: measured from the picker's rows in a first recording, plus padding.
   - Length about 10 s, enough for the flow at a normal pace. Size about 500 KB, a guide
     for an image in the first view, to revisit once the real size is known.
