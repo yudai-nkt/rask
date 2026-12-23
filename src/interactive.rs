@@ -6,9 +6,9 @@
 use std::sync::LazyLock;
 
 use demand::Theme;
-use termcolor::{Color, ColorSpec};
 
 use crate::config::{DefaultValue, Task};
+use crate::diagnostic;
 use crate::invocation::{Provided, Value, missing_required};
 
 #[derive(Debug, thiserror::Error)]
@@ -113,9 +113,9 @@ pub fn fill_inputs(
 /// Prompts in the terminal with demand.
 pub struct TerminalPrompter;
 
-/// The prompts' colours, or none when colours are off (as demand's default decides).
+/// The prompts' colours, or none when colours are off on stderr, as for diagnostics.
 static THEME: LazyLock<Theme> = LazyLock::new(|| {
-    if console::colors_enabled_stderr() {
+    if diagnostic::stderr_color() {
         terminal_theme()
     } else {
         Theme::new()
@@ -123,19 +123,17 @@ static THEME: LazyLock<Theme> = LazyLock::new(|| {
 });
 
 /// Colours from the terminal's own 16-colour palette, so the prompts follow its theme.
-/// demand's base16 theme does, but for the help line's fixed greys, which become bright
-/// black like the other muted text, and the input cursor's white block, which vanishes on a
-/// light background; it takes the yellow of the `❯` cursor.
+/// demand's base16 theme does, but for two fixed points, which take colours it already has:
+/// the help line's RGB greys, unreadable on a dark background, take the bright black of the
+/// description; the input cursor's white block, invisible on a light background, takes the
+/// yellow of the `❯` cursor.
 fn terminal_theme() -> Theme {
-    let mut muted = ColorSpec::new();
-    muted.set_fg(Some(Color::Black)).set_intense(true);
     let mut theme = Theme::base16();
-    theme.help_key = muted.clone();
-    theme.help_desc = muted.clone();
-    theme.help_sep = muted;
+    theme.help_key = theme.description.clone();
+    theme.help_desc = theme.description.clone();
+    theme.help_sep = theme.description.clone();
     // A block cursor is painted in this style's foreground.
-    theme.cursor_style = ColorSpec::new();
-    theme.cursor_style.set_fg(Some(Color::Yellow));
+    theme.cursor_style = theme.cursor.clone();
     theme
 }
 
@@ -195,6 +193,8 @@ impl Prompter for TerminalPrompter {
 
 #[cfg(test)]
 mod tests {
+    use termcolor::{Color, ColorSpec};
+
     use super::*;
 
     /// Whether `spec` uses only the terminal's palette: no RGB or 256-colour index, which
