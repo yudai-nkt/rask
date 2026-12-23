@@ -159,10 +159,10 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
 .hero-actions .hero-install { padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
 .hero-install span { color: var(--muted); }
 .hero-actions a { font-weight: 800; }
-/* The recording is in Everforest Dark in both modes. */
+/* The recording is in the code blocks' theme for each mode. */
 .hero-demo {
   width: 100%; max-width: 36rem; margin: 1.25rem 0 0; overflow: hidden;
-  border: 1px solid var(--border); border-radius: 12px; background: #2d353b;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--hl-bg);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
 }
 .hero-demo img { display: block; width: 100%; height: auto; }

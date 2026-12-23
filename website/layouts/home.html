@@ -7,12 +7,18 @@
     <a href="{{ (site.GetPage "/getting-started").RelPermalink }}">Get started →</a>
   </p>
   {{- /* Recorded by `rask docs demo`; left out when it has not been run. */}}
-  {{- if and (os.FileExists "static/demo/hero.webp") (os.FileExists "static/demo/hero-still.webp") }}
+  {{- $files := slice "hero-dark.webp" "hero-dark-still.webp" "hero-light.webp" "hero-light-still.webp" }}
+  {{- $recorded := true }}
+  {{- range $files }}{{ if not (os.FileExists (printf "static/demo/%s" .)) }}{{ $recorded = false }}{{ end }}{{ end }}
+  {{- if $recorded }}
   <figure class="hero-demo">
+    {{- /* The terminal follows the site's colour scheme, as the code blocks do. */}}
     <picture>
-      <source media="(prefers-reduced-motion: reduce)" srcset="{{ "demo/hero-still.webp" | relURL }}">
+      <source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: reduce)" srcset="{{ "demo/hero-dark-still.webp" | relURL }}">
+      <source media="(prefers-color-scheme: dark)" srcset="{{ "demo/hero-dark.webp" | relURL }}">
+      <source media="(prefers-reduced-motion: reduce)" srcset="{{ "demo/hero-light-still.webp" | relURL }}">
       {{- /* Keep width and height in sync with Set Width and Set Height in website/demo/hero.tape. */}}
-      <img src="{{ "demo/hero.webp" | relURL }}" width="1200" height="720"
+      <img src="{{ "demo/hero-light.webp" | relURL }}" width="1200" height="720"
         alt="A terminal running rask --dry-run: the task picker opens, is filtered to fmt rust, the check flag is answered yes, and rask prints cargo fmt --check instead of running it.">
     </picture>
   </figure>
