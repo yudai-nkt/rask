@@ -451,7 +451,6 @@ dependencies = [
  "serde_json",
  "shell-words",
  "tempfile",
- "termcolor",
  "thiserror",
 ]
 
