@@ -3,8 +3,6 @@
 //! Everything goes through [`Prompter`], so the choose/fill logic is testable and the terminal
 //! library is confined to [`TerminalPrompter`].
 
-use std::sync::LazyLock;
-
 use demand::Theme;
 
 use crate::config::{DefaultValue, Task};
@@ -113,14 +111,14 @@ pub fn fill_inputs(
 /// Prompts in the terminal with demand.
 pub struct TerminalPrompter;
 
-/// The prompts' colours, or none when colours are off on stderr, as for diagnostics.
-static THEME: LazyLock<Theme> = LazyLock::new(|| {
+/// The prompts' colours, or none when colours are off on stderr, where demand draws them.
+fn theme() -> Theme {
     if diagnostic::stderr_color() {
         terminal_theme()
     } else {
         Theme::new()
     }
-});
+}
 
 /// Colours from the terminal's own 16-colour palette, so the prompts follow its theme.
 /// demand's base16 theme does, but for two fixed points, which take colours it already has:
@@ -152,18 +150,20 @@ impl Prompter for TerminalPrompter {
             .enumerate()
             .map(|(i, label)| demand::DemandOption::new(i).label(label))
             .collect();
+        let theme = theme();
         demand::Select::new(message)
             .options(options)
             .filterable(true)
-            .theme(&THEME)
+            .theme(&theme)
             .run()
             .map_err(prompt_error)
     }
 
     fn confirm(&mut self, message: &str) -> Result<bool, PromptError> {
+        let theme = theme();
         demand::Confirm::new(message)
             .selected(false)
-            .theme(&THEME)
+            .theme(&theme)
             .run()
             .map_err(prompt_error)
     }
@@ -174,7 +174,8 @@ impl Prompter for TerminalPrompter {
         placeholder: Option<&str>,
         required: bool,
     ) -> Result<String, PromptError> {
-        let mut input = demand::Input::new(message).theme(&THEME);
+        let theme = theme();
+        let mut input = demand::Input::new(message).theme(&theme);
         if let Some(placeholder) = placeholder {
             input = input.placeholder(placeholder);
         }
