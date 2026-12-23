@@ -443,6 +443,7 @@ version = "0.2.0"
 dependencies = [
  "assert_cmd",
  "clap",
+ "console",
  "demand",
  "globset",
  "kdl",
@@ -451,6 +452,7 @@ dependencies = [
  "serde_json",
  "shell-words",
  "tempfile",
+ "termcolor",
  "thiserror",
 ]
 
