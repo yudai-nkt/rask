@@ -1,4 +1,4 @@
-// Tasks for developing rask itself, run with rask (`cargo run -q -- <task>` before installing).
+// Tasks for developing rask itself, run with rask (`cargo rask <task>` before installing).
 
 group fmt desc="format code" {
   task rust desc="format Rust code" {
