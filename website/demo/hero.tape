@@ -5,8 +5,8 @@ Output website/demo/hero.webm
 
 Set Shell bash
 # Keep Width and Height in sync with the <img> in website/layouts/home.html.
-Set Width 1200
-Set Height 720
+Set Width 768
+Set Height 448
 Set FontFamily "Maple Mono NL"
 Set FontSize 24
 Set Padding 24

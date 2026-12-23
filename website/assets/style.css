@@ -159,9 +159,16 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
 .hero-actions .hero-install { padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
 .hero-install span { color: var(--muted); }
 .hero-actions a { font-weight: 800; }
+/* rask.kdl beside the recording on wide screens, above it on narrow ones. The code block
+   takes the recording's shape (768 x 448, as in hero.tape) and scrolls inside it. */
+.hero-showcase { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; width: 100%; margin: 1.25rem 0 0; text-align: left; }
+@media (max-width: 40rem) { .hero-showcase { grid-template-columns: 1fr; } }
+.hero-config { position: relative; margin: 0; aspect-ratio: 768 / 448; }
+.hero-config > .highlight { position: absolute; inset: 0; margin: 0; }
+.hero-config pre { height: 100%; margin: 0; overflow: auto; box-sizing: border-box; font-size: 0.8rem; }
 /* The recording is in Everforest Dark in both modes. */
 .hero-demo {
-  width: 100%; max-width: 36rem; margin: 1.25rem 0 0; overflow: hidden;
+  width: 100%; margin: 0; overflow: hidden;
   border: 1px solid var(--border); border-radius: 12px; background: #2d353b;
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
 }

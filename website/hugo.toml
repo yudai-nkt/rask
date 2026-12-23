@@ -25,6 +25,13 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 [[module.mounts]]
   source = "../assets/logo"
   target = "static/logo"
+# The home page hero shows the repository's own rask.kdl.
+[[module.mounts]]
+  source = "assets"
+  target = "assets"
+[[module.mounts]]
+  source = "../rask.kdl"
+  target = "assets/demo/rask.kdl"
 
 # Outputs for coding agents: /llms.txt, /llms-full.txt, and a Markdown copy of each page
 # at its URL plus `.md` (e.g. /config/run.md for /config/run/), or of a section at

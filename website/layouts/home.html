@@ -7,16 +7,21 @@
     <a href="{{ (site.GetPage "/getting-started").RelPermalink }}">Get started →</a>
   </p>
   {{- /* Recorded by `rask docs demo`; left out when it has not been run. */}}
+  <div class="hero-showcase">
+  <figure class="hero-config" aria-label="rask.kdl">
+    {{- with resources.Get "demo/rask.kdl" }}{{ transform.Highlight .Content "kdl" }}{{ end }}
+  </figure>
   {{- if and (os.FileExists "static/demo/hero.webp") (os.FileExists "static/demo/hero-still.webp") }}
   <figure class="hero-demo">
     <picture>
       <source media="(prefers-reduced-motion: reduce)" srcset="{{ "demo/hero-still.webp" | relURL }}">
       {{- /* Keep width and height in sync with Set Width and Set Height in website/demo/hero.tape. */}}
-      <img src="{{ "demo/hero.webp" | relURL }}" width="1200" height="720"
+      <img src="{{ "demo/hero.webp" | relURL }}" width="768" height="448"
         alt="A terminal running rask --dry-run: the task picker opens, is filtered to fmt rust, the check flag is answered yes, and rask prints cargo fmt --check instead of running it.">
     </picture>
   </figure>
   {{- end }}
+  </div>
 </header>
 {{ .Content }}
 {{ end }}
