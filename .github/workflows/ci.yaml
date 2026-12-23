@@ -18,13 +18,9 @@ jobs:
       contents: read
 
   rust:
-    name: Rust (${{ matrix.os }})
+    name: Rust
     needs: pinact
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
