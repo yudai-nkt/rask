@@ -6,25 +6,27 @@ weight: 50
 
 ## KDL in a minute
 
-[KDL](https://kdl.dev) (pronounced "cuddle") is a document language made of **nodes**.
-A node is a name, followed by arguments and `key=value` properties, and optionally by
-child nodes in braces:
+Below is a minimal [KDL](https://kdl.dev) document showcasing what rask finds useful:
 
 ```kdl
-// name   argument   property
-package   "rask"     edition=2024 {
-  author "someone"
+parent arg0 (type-annotation)arg1 /- arg2 key=value {
+  child #"raw string supported: e.g., " an \"#
+  child """
+  multiline
+  string
+  """
 }
 ```
 
-- Values are typed: strings (quotes are optional for plain words), numbers, `#true`,
-  `#false` and `#null`.
-- A value can carry a type annotation in parentheses, such as `(var)paths`.
-- Children are an ordered list, and a name may appear any number of times.
-- `//` starts a comment, and `/-` comments out a whole node with its children.
-- Indentation carries no meaning.
+In short, a document
 
-rask uses KDL v2.
+- has zero or more nodes, each of which has a string name, optionally followed by variadic number of arguments, key-value properties, and child nodes,
+- has slashdash comments, which comment out the next component only,
+- lets a node or a value carry a type annotation, a parenthesized name prefixed to it,
+- supports raw strings and multi-line strings, and
+- allows duplicated node names.
+
+For more information, see KDL's [overview](https://kdl.dev/#overview) and [specification](https://kdl.dev/spec).
 
 ## Why it fits rask
 
