@@ -10,3 +10,10 @@ dynamic = ["version", "description", "readme", "keywords", "urls"]
 [tool.maturin]
 manifest-path = "../../Cargo.toml"
 bindings = "bin"
+
+# maturin, for scripts/wheel.sh. The project itself is never installed.
+[dependency-groups]
+dev = ["maturin==1.17.0"]
+
+[tool.uv]
+package = false

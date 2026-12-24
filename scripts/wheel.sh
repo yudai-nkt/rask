@@ -9,4 +9,4 @@ case $target in
 *) compatibility=pypi ;;
 esac
 # shellcheck disable=SC2086 # one tag per word
-uvx maturin@1.17.0 build --release --locked --target "$target" --compatibility $compatibility --out ../../dist
+uv run --locked maturin build --release --locked --target "$target" --compatibility $compatibility --out ../../dist
