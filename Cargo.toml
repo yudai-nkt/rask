@@ -11,6 +11,11 @@ keywords = ["task-runner", "kdl", "cli", "git-hooks"]
 categories = ["command-line-utilities", "development-tools"]
 include = ["src/**", "tests/**", "Cargo.toml", "Cargo.lock", "README.md", "LICENSE-MIT", "LICENSE-APACHE"]
 
+[package.metadata.binstall]
+pkg-url = "{ repo }/releases/download/v{ version }/{ bin }-v{ version }-{ target }{ archive-suffix }"
+pkg-fmt = "tgz"
+bin-dir = "{ bin }{ binary-ext }"
+
 [lib]
 name = "rask"
 path = "src/lib.rs"
