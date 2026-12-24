@@ -29,6 +29,14 @@ group lint desc="run linters" {
   task sh desc="run shellcheck on shell scripts" {
     run "shellcheck scripts/*.sh"
   }
+
+  task workflows desc="lint GitHub Actions workflows with actionlint, ghalint and zizmor" {
+    env GITHUB_TOKEN default=(cmd)"gh auth token"
+
+    run "actionlint"
+    run "ghalint run"
+    run "zizmor .github/workflows"
+  }
 }
 
 task test desc="run tests" {
@@ -58,6 +66,7 @@ task check desc="run all checks" {
   call fmt.sh check=#true
   call lint.rust
   call lint.sh
+  call lint.workflows
   call test
   call sg
 }

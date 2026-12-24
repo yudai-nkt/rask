@@ -30,3 +30,10 @@ jobs:
         run: |
           ast-grep test --skip-snapshot-tests
           ast-grep scan --no-ignore hidden .github/workflows
+      - name: Lint workflows
+        run: |
+          actionlint
+          ghalint run
+          zizmor .github/workflows
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
