@@ -2,7 +2,7 @@
 # Builds the PyPI wheel of rask for a target into dist/, from registries/pypi.
 set -eu
 cd "$(dirname "$0")/../registries/pypi"
-target=${1:?usage: scripts/wheel.sh <target>}
+target=${1:?usage: scripts/pypi.sh <target>}
 case $target in
 # The musl builds are static, so they run on glibc systems too.
 *-linux-musl) compatibility="manylinux2014 musllinux_1_2" ;;

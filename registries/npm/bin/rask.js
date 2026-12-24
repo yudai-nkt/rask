@@ -1,13 +1,12 @@
 #!/usr/bin/env node
 // Runs the rask binary from the optional dependency for this platform.
-"use strict";
-
-const { spawnSync } = require("node:child_process");
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 const pkg = `rask-cli-${process.platform}-${process.arch}`;
 let bin;
 try {
-  bin = require.resolve(`${pkg}/bin/rask`);
+  bin = fileURLToPath(import.meta.resolve(`${pkg}/bin/rask`));
 } catch {
   console.error(`rask: no prebuilt binary for ${process.platform}-${process.arch} (${pkg} is not installed)`);
   process.exit(1);
