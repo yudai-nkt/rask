@@ -3,7 +3,10 @@
 //! Everything goes through [`Prompter`], so the choose/fill logic is testable and the terminal
 //! library is confined to [`TerminalPrompter`].
 
+use demand::Theme;
+
 use crate::config::{DefaultValue, Task};
+use crate::diagnostic;
 use crate::invocation::{Provided, Value, missing_required};
 
 #[derive(Debug, thiserror::Error)]
@@ -108,6 +111,30 @@ pub fn fill_inputs(
 /// Prompts in the terminal with demand.
 pub struct TerminalPrompter;
 
+/// The prompts' colours, or none when colours are off on stderr, where demand draws them.
+fn theme() -> Theme {
+    if diagnostic::stderr_color() {
+        terminal_theme()
+    } else {
+        Theme::new()
+    }
+}
+
+/// Colours from the terminal's own 16-colour palette, so the prompts follow its theme.
+/// demand's base16 theme does, but for two fixed points, which take colours it already has:
+/// the help line's RGB greys, unreadable on a dark background, take the bright black of the
+/// description; the input cursor's white block, invisible on a light background, takes the
+/// yellow of the `❯` cursor.
+fn terminal_theme() -> Theme {
+    let mut theme = Theme::base16();
+    theme.help_key = theme.description.clone();
+    theme.help_desc = theme.description.clone();
+    theme.help_sep = theme.description.clone();
+    // A block cursor is painted in this style's foreground.
+    theme.cursor_style = theme.cursor.clone();
+    theme
+}
+
 fn prompt_error(e: std::io::Error) -> PromptError {
     if e.kind() == std::io::ErrorKind::Interrupted {
         PromptError::Cancelled
@@ -123,16 +150,20 @@ impl Prompter for TerminalPrompter {
             .enumerate()
             .map(|(i, label)| demand::DemandOption::new(i).label(label))
             .collect();
+        let theme = theme();
         demand::Select::new(message)
             .options(options)
             .filterable(true)
+            .theme(&theme)
             .run()
             .map_err(prompt_error)
     }
 
     fn confirm(&mut self, message: &str) -> Result<bool, PromptError> {
+        let theme = theme();
         demand::Confirm::new(message)
             .selected(false)
+            .theme(&theme)
             .run()
             .map_err(prompt_error)
     }
@@ -143,7 +174,8 @@ impl Prompter for TerminalPrompter {
         placeholder: Option<&str>,
         required: bool,
     ) -> Result<String, PromptError> {
-        let mut input = demand::Input::new(message);
+        let theme = theme();
+        let mut input = demand::Input::new(message).theme(&theme);
         if let Some(placeholder) = placeholder {
             input = input.placeholder(placeholder);
         }

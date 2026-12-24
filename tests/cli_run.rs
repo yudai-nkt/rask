@@ -27,7 +27,7 @@ fn runs_in_config_dir_from_subdirectory() {
 
 #[test]
 fn dry_run_prints_without_executing() {
-    let p = project("task t { flag w; run \"touch marker\" { opt \"--w\" if=w } }");
+    let p = project("task t { flag w; run \"touch marker\" { arg \"--w\" if=w } }");
     rask(p.path())
         .args(["--dry-run", "t", "--w"])
         .assert()
@@ -84,12 +84,21 @@ fn task_help_lists_inputs() {
 
 #[test]
 fn config_error_exits_2() {
-    let p = project("task a { option o bool; run \"true\" }");
+    let p = project("task a { opt o bool; run \"true\" }");
     rask(p.path())
         .arg("a")
         .assert()
         .code(2)
         .stderr(predicate::str::contains("unknown type `bool`"));
+}
+
+#[test]
+fn config_errors_are_all_printed() {
+    let p = project("task a { opt o bool; run \"true\" }\ntask b { nope }");
+    rask(p.path()).arg("a").assert().code(2).stderr(
+        predicate::str::contains("unknown type `bool`")
+            .and(predicate::str::contains("unknown node `nope` in task")),
+    );
 }
 
 #[test]

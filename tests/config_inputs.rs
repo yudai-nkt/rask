@@ -1,8 +1,8 @@
 mod common;
 use rask::config::{DefaultValue, InputKind, ValueType, parse_str};
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 #[test]
@@ -19,9 +19,9 @@ fn parses_spec_task_inputs() {
         kinds,
         vec![
             (InputKind::Flag, "write"),
-            (InputKind::Option, "config"),
-            (InputKind::Option, "mode"),
-            (InputKind::Arg, "paths")
+            (InputKind::Opt, "config"),
+            (InputKind::Opt, "mode"),
+            (InputKind::Pos, "paths")
         ]
     );
     assert!(fmt.inputs[0].spec.is_none());
@@ -40,7 +40,7 @@ fn parses_spec_task_inputs() {
 
 #[test]
 fn no_default_means_required() {
-    let cfg = parse_str("task b { arg target string; run \"x\" }", "rask.kdl").unwrap();
+    let cfg = parse_str("task b { pos target string; run \"x\" }", "rask.kdl").unwrap();
     assert_eq!(
         cfg.tasks[0].inputs[0].spec.as_ref().unwrap().default,
         DefaultValue::Required
@@ -58,7 +58,7 @@ fn rejects_flag_with_type() {
 #[test]
 fn rejects_unknown_type() {
     assert!(
-        err("task a { option o bool; run \"x\" }")
+        err("task a { opt o bool; run \"x\" }")
             .message
             .contains("unknown type `bool`; expected `string` or `int`")
     );
@@ -66,15 +66,15 @@ fn rejects_unknown_type() {
 #[test]
 fn rejects_bad_int_default() {
     assert!(
-        err("task a { option j int default=\"x\"; run \"x\" }")
+        err("task a { opt j int default=\"x\"; run \"x\" }")
             .message
-            .contains("default for `j` is not an int")
+            .contains("`x` is not an int (for `j`)")
     );
 }
 #[test]
 fn rejects_default_outside_choices() {
     assert!(
-        err("task a { option m string default=\"z\" { choices a b }; run \"x\" }")
+        err("task a { opt m string default=\"z\" { choices a b }; run \"x\" }")
             .message
             .contains("default for `m` is not one of its choices")
     );
@@ -82,33 +82,31 @@ fn rejects_default_outside_choices() {
 #[test]
 fn rejects_duplicate_input() {
     assert!(
-        err("task a { flag w; option w string; run \"x\" }")
+        err("task a { flag w; opt w string; run \"x\" }")
             .message
             .contains("`w` is declared more than once")
     );
 }
 #[test]
-fn rejects_required_after_optional_arg() {
+fn rejects_required_after_optional_pos() {
     assert!(
-        err("task a { arg x string default=\"1\"; arg y string; run \"x\" }")
+        err("task a { pos x string default=\"1\"; pos y string; run \"x\" }")
             .message
-            .contains("required arg `y` cannot follow optional arg `x`")
+            .contains("required pos `y` cannot follow optional pos `x`")
     );
 }
 #[test]
 fn rejects_variadic_not_last() {
-    assert!(
-        err("task a { arg x string variadic=#true; arg y string default=\"1\"; run \"x\" }")
-            .message
-            .contains("variadic arg `x` must be the last arg")
-    );
+    let d = err("task a { pos x string variadic=#true; pos y string default=\"1\"; run \"x\" }");
+    assert!(d.message.contains("variadic pos `x` must be the last pos"));
+    assert_eq!(d.code, "rask::pos_order");
 }
 #[test]
-fn rejects_variadic_on_option() {
+fn rejects_variadic_on_opt() {
     assert!(
-        err("task a { option x string variadic=#true; run \"x\" }")
+        err("task a { opt x string variadic=#true; run \"x\" }")
             .message
-            .contains("`variadic` is only allowed on `arg`")
+            .contains("`variadic` is only allowed on `pos`")
     );
 }
 #[test]
@@ -116,7 +114,7 @@ fn rejects_duplicate_task() {
     assert!(
         err("task a { run \"x\" }\ntask a { run \"y\" }")
             .message
-            .contains("task `a` is defined more than once")
+            .contains("`a` is defined more than once")
     );
 }
 #[test]
@@ -137,5 +135,5 @@ fn rejects_unknown_top_level_node() {
 }
 #[test]
 fn error_carries_span() {
-    assert!(err("task a { option o bool; run \"x\" }").span.is_some());
+    assert!(err("task a { opt o bool; run \"x\" }").span.is_some());
 }

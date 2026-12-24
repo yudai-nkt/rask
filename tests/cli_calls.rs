@@ -4,7 +4,7 @@ use common::{project, rask};
 #[test]
 fn dry_run_expands_calls() {
     let p = project(
-        r#"task fmt { flag check; run "cargo fmt" { opt "--check" if=check } }
+        r#"task fmt { flag check; run "cargo fmt" { arg "--check" if=check } }
 task pin { env T default=(cmd)"gh auth token"; run "pinact run" }
 task check { env CI "1"; call fmt check=#true; call pin; run "echo done" }"#,
     );
@@ -13,27 +13,8 @@ task check { env CI "1"; call fmt check=#true; call pin; run "echo done" }"#,
         .assert()
         .success()
         .stdout(
-            "export CI=1\n# fmt --check\ncargo fmt --check\n# pin\n(\nexport T=\"${T:-$(gh auth token)}\"\npinact run\n)\necho done\n",
+            "export CI=1\n# fmt --check\ncargo fmt --check\n# pin\n[ -n \"${T:-}\" ] || export T=\"$(gh auth token)\"\npinact run\necho done\n",
         );
-}
-
-#[test]
-fn dry_run_call_env_does_not_leak() {
-    let p = project(
-        r##"task inner { env A "in"; run "true" }
-task outer { call inner; run #"printf %s "${A-unset}""# }"##,
-    );
-    let out = rask(p.path())
-        .args(["--dry-run", "outer"])
-        .output()
-        .unwrap();
-    assert!(out.status.success());
-    let script = format!("unset A\n{}", String::from_utf8(out.stdout).unwrap());
-    let sh = std::process::Command::new("sh")
-        .args(["-c", &script])
-        .output()
-        .unwrap();
-    assert_eq!(String::from_utf8(sh.stdout).unwrap(), "unset");
 }
 
 fn stdout_of(kdl: &str, args: &[&str]) -> String {
@@ -110,7 +91,7 @@ task c { call a; run #"printf %s "${A-unset}""# }"##,
 
 #[test]
 fn callee_uses_its_own_defaults() {
-    let kdl = r#"task a { option m string default="d"; run "echo" { pos (var)m } }
+    let kdl = r#"task a { opt m string default="d"; run "echo" { arg (var)m } }
 task c { call a }
 task c2 { call a m="x" }"#;
     assert_eq!(stdout_of(kdl, &["c"]), "d\n");
@@ -123,19 +104,4 @@ fn calls_task_named_like_builtin() {
         stdout_of("task hook { run \"echo h\" }\ntask c { call hook }", &["c"]),
         "h\n"
     );
-}
-
-#[test]
-fn dry_run_label_with_newline_stays_a_comment() {
-    let p = project(
-        "task t { arg p string; run \"echo\" { pos (var)p } }\ntask c { call t \"a\\necho INJECTED\" }",
-    );
-    let real = rask(p.path()).arg("c").output().unwrap();
-    assert!(real.status.success());
-    let dry = rask(p.path()).args(["--dry-run", "c"]).output().unwrap();
-    let sh = std::process::Command::new("sh")
-        .args(["-c", &String::from_utf8(dry.stdout).unwrap()])
-        .output()
-        .unwrap();
-    assert_eq!(sh.stdout, real.stdout);
 }

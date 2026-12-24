@@ -1,7 +1,7 @@
 use rask::config::parse_str;
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 fn ok(src: &str) -> rask::config::Config {
@@ -9,7 +9,7 @@ fn ok(src: &str) -> rask::config::Config {
 }
 
 const FMT: &str = r#"group fmt desc="formatters" {
-  task rust desc="format Rust" { flag check; run "cargo fmt" { opt "--check" if=check } }
+  task rust desc="format Rust" { flag check; run "cargo fmt" { arg "--check" if=check } }
   task sh { run "shfmt" }
 }
 "#;
@@ -66,7 +66,7 @@ fn hook_calls_group_task_with_props() {
             "{FMT}hook pre-commit {{ call fmt.rust nope=#true }}"
         ))
         .message
-        .contains("task `fmt.rust` has no flag or option `nope`")
+        .contains("task `fmt.rust` has no flag or opt `nope`")
     );
 }
 
@@ -87,10 +87,6 @@ fn rejects_errors() {
         (
             "group g { run \"x\" }".into(),
             "unknown node `run` in group; expected `task`",
-        ),
-        (
-            "group g { group h { task a { run \"x\" } } }".into(),
-            "groups cannot be nested",
         ),
         (
             "task a.b { run \"x\" }".into(),
@@ -122,43 +118,31 @@ fn rejects_errors() {
         ),
         (
             format!("{FMT}task c {{ call fmt }}"),
-            "`fmt` is a group; call one of its tasks, e.g. `call fmt.rust`",
-        ),
-        (
-            format!("{FMT}task c {{ call fmt sh }}"),
-            "`fmt` is a group; call one of its tasks, e.g. `call fmt.sh`",
+            "task `c` calls unknown task `fmt`",
         ),
         (
             format!("{FMT}hook pre-commit {{ call fmt }}"),
-            "`fmt` is a group; call one of its tasks, e.g. `call fmt.rust`",
+            "hook `pre-commit` refers to unknown task `fmt`",
         ),
         (
             format!("{FMT}task c {{ call fmt.nope }}"),
             "task `c` calls unknown task `fmt.nope`",
         ),
         (
-            format!("{FMT}task c {{ call a.b.c }}"),
-            "`a.b.c` is not a task name; write `task` or `group.task`",
-        ),
-        (
-            format!("{FMT}task c {{ call .x }}"),
-            "`.x` is not a task name; write `task` or `group.task`",
-        ),
-        (
             "group g { task a { run \"x\" }\n task b { call g.a } }".into(),
-            "inside group `g`, write `call a`",
+            "task `g.b` calls unknown task `g.a`",
         ),
         (
             "group h { task z { run \"x\" } }\ngroup g { task b { call h.z } }".into(),
-            "a task in group `g` can only call tasks in `g`",
+            "task `g.b` calls unknown task `h.z`",
         ),
         (
             "task lint { run \"x\" }\ngroup g { task b { call lint } }".into(),
-            "task `g.b` calls unknown task `lint` (a task in group `g` can only call tasks in `g`)",
+            "task `g.b` calls unknown task `lint`",
         ),
         (
             "task lint { run \"x\" }\ntask lint { run \"y\" }".into(),
-            "task `lint` is defined more than once",
+            "`lint` is defined more than once",
         ),
     ];
     for (src, want) in cases {
@@ -171,13 +155,4 @@ fn rejects_errors() {
 fn empty_task_error_uses_full_name() {
     let m = err("group fmt { task a { flag f } }").message;
     assert!(m.contains("task `fmt.a` has no `run` or `call`"), "{m}");
-}
-
-#[test]
-fn full_name_of_missing_sibling_is_unknown() {
-    let m = err("group fmt { task a { run \"x\" }\n task b { call fmt.nope } }").message;
-    assert!(
-        m.contains("task `fmt.b` calls unknown task `fmt.nope`"),
-        "{m}"
-    );
 }

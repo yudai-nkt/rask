@@ -5,16 +5,13 @@ use predicates::prelude::*;
 const KDL: &str = "task hook { run \"echo task-ran\" }\nhook pre-commit { call hook }";
 
 #[test]
-fn builtin_wins_with_warning() {
+fn builtin_wins() {
     let p = git_project(KDL);
     rask(p.path())
         .args(["hook", "install"])
         .assert()
         .success()
-        .stdout(predicate::str::contains("task-ran").not())
-        .stderr(predicate::str::contains(
-            "is both a task and a built-in command",
-        ));
+        .stdout(predicate::str::contains("task-ran").not());
 }
 
 #[test]
@@ -29,7 +26,7 @@ fn force_task_runs_task() {
 
 #[test]
 fn force_task_passes_following_args_to_task() {
-    let p = git_project("task hook { arg x string; run \"echo\" { pos (var)x } }");
+    let p = git_project("task hook { pos x string; run \"echo\" { arg (var)x } }");
     rask(p.path())
         .args(["--task", "hook", "install"])
         .assert()

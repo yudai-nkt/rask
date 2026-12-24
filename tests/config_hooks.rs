@@ -1,8 +1,8 @@
 mod common;
 use rask::config::{CallValue, discover, parse_str};
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 #[test]
@@ -44,7 +44,7 @@ fn rejects_unknown_hook_prop() {
     assert!(
         err("task a { run \"x\" }\nhook pre-commit { call a zz=#true }")
             .message
-            .contains("task `a` has no flag or option `zz`")
+            .contains("task `a` has no flag or opt `zz`")
     );
 }
 #[test]

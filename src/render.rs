@@ -3,7 +3,7 @@
 use crate::config::{CallValue, Cond, Config, EnvValue, PieceValue, Run, Step, Task, TaskCall};
 use crate::invocation::{self, UsageError, Value, Values};
 
-/// One command string per `run`: the base as written, then each included `opt`/`pos` value
+/// One command string per `run`: the base as written, then each included `arg` value
 /// shell-quoted, in written order.
 pub fn render(task: &Task, values: &Values) -> Vec<String> {
     task.runs().map(|run| render_run(run, values)).collect()
@@ -103,24 +103,15 @@ pub fn call_label(call: &TaskCall) -> String {
 }
 
 /// `--dry-run` output for a plan: its `export` lines, then each step. A call is introduced by
-/// its label as `#` comment lines; one with its own `env` is wrapped in `( ... )` so pasting the output
-/// does not leak those variables into later steps.
+/// its label as a `#` comment line.
 pub fn dry_run(plan: &Plan) -> Vec<String> {
     let mut lines: Vec<String> = plan.env.iter().map(export_line).collect();
     for step in &plan.steps {
         match step {
             PlanStep::Cmd(cmd) => lines.push(cmd.clone()),
             PlanStep::Call { label, plan } => {
-                // A quoted value may span lines; keep every line of the label a comment.
-                lines.extend(label.split('\n').map(|l| format!("# {l}")));
-                let wrap = !plan.env.is_empty();
-                if wrap {
-                    lines.push("(".to_string());
-                }
+                lines.push(format!("# {label}"));
                 lines.extend(dry_run(plan));
-                if wrap {
-                    lines.push(")".to_string());
-                }
             }
         }
     }
@@ -170,31 +161,13 @@ pub fn render_env(task: &Task, values: &Values) -> Vec<EnvLine> {
 /// `line` as a shell `export` statement that sets the same value when run (for `--dry-run`).
 pub fn export_line(line: &EnvLine) -> String {
     let name = &line.name;
-    match (&line.source, line.default) {
-        (EnvSource::Text(text), false) => format!("export {name}={}", shell_words::quote(text)),
-        (EnvSource::Cmd(cmd), false) => format!("export {name}=\"{}\"", subst(cmd)),
-        // Inside `"${NAME:-...}"`, shells disagree on quotes and backslashes (bash keeps the
-        // backslash of `\}`, and a `'` breaks it), so only plain values use that form.
-        (EnvSource::Text(text), true) if !text.chars().all(plain) => format!(
-            "[ -n \"${{{name}:-}}\" ] || export {name}={}",
-            shell_words::quote(text)
-        ),
-        (EnvSource::Text(text), true) => format!("export {name}=\"${{{name}:-{text}}}\""),
-        (EnvSource::Cmd(cmd), true) => format!("export {name}=\"${{{name}:-{}}}\"", subst(cmd)),
-    }
-}
-
-/// A character that means itself inside `"${NAME:-...}"` in every POSIX shell.
-fn plain(c: char) -> bool {
-    c.is_ascii_alphanumeric() || " -_./:@%+,=~".contains(c)
-}
-
-/// `$(cmd)`; a command that may end in a `# comment` gets a newline before `)` so the comment
-/// cannot swallow it.
-fn subst(cmd: &str) -> String {
-    if cmd.contains('#') {
-        format!("$({cmd}\n)")
+    let value = match &line.source {
+        EnvSource::Text(text) => shell_words::quote(text).into_owned(),
+        EnvSource::Cmd(cmd) => format!("\"$({cmd})\""),
+    };
+    if line.default {
+        format!("[ -n \"${{{name}:-}}\" ] || export {name}={value}")
     } else {
-        format!("$({cmd})")
+        format!("export {name}={value}")
     }
 }

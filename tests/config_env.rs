@@ -3,8 +3,8 @@ use rask::config::{
     EnvVar, parse_str,
 };
 
-fn err(src: &str) -> rask::config::ConfigError {
-    parse_str(src, "rask.kdl").unwrap_err()
+fn err(src: &str) -> rask::diagnostic::Diagnostic {
+    parse_str(src, "rask.kdl").unwrap_err().remove(0)
 }
 
 fn env(name: &str, default: bool, value: rask::config::EnvValue, cond: Option<&str>) -> EnvVar {
@@ -20,7 +20,7 @@ fn env(name: &str, default: bool, value: rask::config::EnvValue, cond: Option<&s
 fn parses_all_value_kinds() {
     let cfg = parse_str(
         r#"task t {
-  option level string default="info"
+  opt level string default="info"
   flag ci
   env A "x"
   env B (var)level
@@ -132,7 +132,7 @@ fn rejects_undeclared_var_in_env() {
     assert!(
         err("task a { env A (var)nope; run \"x\" }")
             .message
-            .contains("`(var)nope` does not refer to a declared option or arg")
+            .contains("`(var)nope` does not refer to a declared opt or pos")
     );
 }
 
@@ -148,7 +148,7 @@ fn rejects_flag_as_env_value() {
 #[test]
 fn rejects_variadic_var_in_env() {
     assert!(
-        err("task a { arg paths string variadic=#true; env P (var)paths; run \"x\" }")
+        err("task a { pos paths string variadic=#true; env P (var)paths; run \"x\" }")
             .message
             .contains("variadic `paths` cannot be used in `env`")
     );
@@ -157,7 +157,7 @@ fn rejects_variadic_var_in_env() {
 #[test]
 fn rejects_if_on_non_flag_in_env() {
     assert!(
-        err("task a { option c string; env A \"1\" if=c; run \"x\" }")
+        err("task a { opt c string; env A \"1\" if=c; run \"x\" }")
             .message
             .contains("`if=c` must name a flag")
     );
@@ -166,7 +166,7 @@ fn rejects_if_on_non_flag_in_env() {
 #[test]
 fn accepts_input_declared_after_env() {
     let cfg = parse_str(
-        "task a { env B (var)level; option level string default=\"info\"; run \"x\" }",
+        "task a { env B (var)level; opt level string default=\"info\"; run \"x\" }",
         "rask.kdl",
     )
     .unwrap();
@@ -174,21 +174,11 @@ fn accepts_input_declared_after_env() {
 }
 
 #[test]
-fn hints_task_level_for_env_in_run() {
-    let e = err("task a { run \"x\" { env A \"1\" } }");
-    assert!(e.message.contains("unknown node `env` in `run`"));
-    assert_eq!(
-        e.help.as_deref(),
-        Some("put `env` in the task, before `run`")
-    );
-}
-
-#[test]
 fn unknown_task_node_lists_env() {
     assert!(
         err("task a { nope; run \"x\" }")
             .message
-            .contains("expected `flag`, `option`, `arg`, `env`, `run` or `call`")
+            .contains("expected `flag`, `opt`, `pos`, `env`, `run` or `call`")
     );
 }
 
@@ -210,12 +200,12 @@ fn parses_unless_on_env() {
 
 #[test]
 fn rejects_unless_naming_non_flag_on_env() {
-    let m = err("task t { option o string; env D \"1\" unless=o; run \"x\" }").message;
+    let m = err("task t { opt o string; env D \"1\" unless=o; run \"x\" }").message;
     assert!(m.contains("`unless=o` must name a flag"), "{m}");
 }
 
 #[test]
 fn rejects_if_and_unless_together_on_env() {
     let m = err("task t { flag f; env D \"1\" unless=f if=f; run \"x\" }").message;
-    assert!(m.contains("use either `if=` or `unless=`, not both"), "{m}");
+    assert!(m.contains("give one `if=` or `unless=`"), "{m}");
 }

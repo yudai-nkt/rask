@@ -47,6 +47,11 @@ cargo install rask-cli
 
 Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple Silicon, Intel) are also
 available on [GitHub Releases](https://github.com/yudai-nkt/rask/releases).
+[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) installs one of them for you:
+
+```sh
+cargo binstall rask-cli
+```
 
 ## Documentation
 

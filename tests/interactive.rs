@@ -90,7 +90,7 @@ fn fills_all_inputs() {
 #[test]
 fn only_missing_prompts_required_only() {
     let c = rask::config::parse_str(
-        "task b { flag w; arg target string; run \"x\" }",
+        "task b { flag w; pos target string; run \"x\" }",
         "rask.kdl",
     )
     .unwrap();

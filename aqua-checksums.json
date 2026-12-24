@@ -21,6 +21,26 @@
       "algorithm": "sha256"
     },
     {
+      "id": "github_release/github.com/charmbracelet/vhs/v2.0.1/vhs_2.0.1_Darwin_arm64.tar.gz",
+      "checksum": "FD6EBDCA9C4D824926C6EAF1D52C3AB164D47B122BCD155DBCB5BB8D0C5D0438",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/charmbracelet/vhs/v2.0.1/vhs_2.0.1_Darwin_x86_64.tar.gz",
+      "checksum": "F83030B8CAEC560BA00635207E807B189B716EBA6A2835374D557A93EC97DAB1",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/charmbracelet/vhs/v2.0.1/vhs_2.0.1_Linux_arm64.tar.gz",
+      "checksum": "40DD3F91461E95C20193BBEC9B76089D1C164638A883E1CC9C83B588036F77A0",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "github_release/github.com/charmbracelet/vhs/v2.0.1/vhs_2.0.1_Linux_x86_64.tar.gz",
+      "checksum": "3924D3E9FC9AE84704171475C4BC3D139A22B292025ED9D1C26DCA1BD73AE9F2",
+      "algorithm": "sha256"
+    },
+    {
       "id": "github_release/github.com/gohugoio/hugo/v0.172.4/hugo_0.172.4_darwin-universal.pkg",
       "checksum": "D32965A69A149B006B2AE404092CF992E02F37E00E7AA1B01F889DDA4E90CD22",
       "algorithm": "sha256"
