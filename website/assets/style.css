@@ -8,6 +8,29 @@
   font-display: swap;
   src: url("fonts/nunito-latin.woff2") format("woff2");
 }
+/* Maple Mono, the typeface of the code and the demo, published the same way
+   (OFL, see fonts/maple-mono-OFL.txt). Its ligatures are turned off where it is used. */
+@font-face {
+  font-family: "Maple Mono";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/maple-mono-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Maple Mono";
+  font-style: italic;
+  font-weight: 400;
+  font-display: swap;
+  src: url("fonts/maple-mono-latin-400-italic.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Maple Mono";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("fonts/maple-mono-latin-700-normal.woff2") format("woff2");
+}
 :root {
   --accent: #96f570;
   --ink: #2a2f2b;
@@ -143,7 +166,7 @@ main { padding: 1.5rem 0 3rem; }
 h1, h2, h3 { line-height: 1.25; font-weight: 800; }
 strong, th { font-weight: 800; }
 h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.9em; }
+code { font-family: "Maple Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-ligatures: none; font-size: 0.9em; }
 :not(pre) > code { background: var(--code-bg); padding: 0.1em 0.3em; border-radius: 4px; }
 pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 6px; border: 1px solid var(--border); line-height: 1.5; }
 table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 1rem 0; }
@@ -159,10 +182,10 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
 .hero-actions .hero-install { padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
 .hero-install span { color: var(--muted); }
 .hero-actions a { font-weight: 800; }
-/* The recording is in Everforest Dark in both modes. */
+/* The recording is in the code blocks' theme for each mode. */
 .hero-demo {
   width: 100%; max-width: 36rem; margin: 1.25rem 0 0; overflow: hidden;
-  border: 1px solid var(--border); border-radius: 12px; background: #2d353b;
+  border: 1px solid var(--border); border-radius: 12px; background: var(--hl-bg);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
 }
 .hero-demo img { display: block; width: 100%; height: auto; }

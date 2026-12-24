@@ -1,8 +1,9 @@
 /target
 /dist
+/registries/pypi/.venv
 
 /website/public
 /website/resources
 /website/.hugo_build.lock
-/website/demo/hero.webm
+/website/demo/*.webm
 /website/static/demo

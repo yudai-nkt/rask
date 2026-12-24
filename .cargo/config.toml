@@ -1,0 +1,2 @@
+[alias]
+rask = ["run", "--quiet", "--"]

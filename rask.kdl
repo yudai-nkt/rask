@@ -1,11 +1,11 @@
-// Tasks for developing rask itself, run with rask (`cargo run -q -- <task>` before installing).
+// Tasks for developing rask itself, run with rask (`cargo rask <task>` before installing).
 
 group fmt desc="format code" {
   task rust desc="format Rust code" {
     flag check desc="only check formatting; do not write"
 
     run "cargo fmt" {
-      arg "--check" if=check
+      arg --check if=check
     }
   }
 
@@ -14,9 +14,9 @@ group fmt desc="format code" {
 
     // Explicit, so the result does not depend on an EditorConfig outside the repository.
     run "shfmt --indent 2" {
-      arg "--diff" if=check
-      arg "--write" unless=check
-      arg "scripts"
+      arg --diff if=check
+      arg --write unless=check
+      arg scripts
     }
   }
 }
@@ -44,7 +44,7 @@ task pin desc="pin GitHub Actions by full commit SHA" {
   env GITHUB_TOKEN default=(cmd)"gh auth token"
 
   run "pinact run" {
-    arg "--check" "--verify-comment" if=check
+    arg --check --verify-comment if=check
   }
 }
 
@@ -78,6 +78,14 @@ task dist desc="build a release archive for a target into dist/" {
   }
 }
 
+task wheel desc="build a PyPI wheel for a target into dist/" {
+  pos target string desc="Rust target triple"
+
+  run "scripts/wheel.sh" {
+    arg (var)target
+  }
+}
+
 task check-version desc="check a release tag against Cargo.toml" {
   pos tag string desc="tag, e.g. v0.1.0"
 
@@ -89,14 +97,17 @@ task check-version desc="check a release tag against Cargo.toml" {
 group docs desc="documentation site" {
   // Needs VHS (aqua), ffmpeg and the Maple Mono NL font; see website/demo/hero.tape.
   task demo desc="record the home page demo into website/static/demo" {
-    // The tape runs target/debug/rask, wherever Cargo is configured to build.
+    // The tapes run target/debug/rask, wherever Cargo is configured to build.
     run "cargo build --locked --target-dir target"
-    run "vhs website/demo/hero.tape"
-    // Start empty, so a failed run leaves no half-updated pair behind.
+    run "vhs website/demo/hero-dark.tape"
+    run "vhs website/demo/hero-light.tape"
+    // Start empty, so a failed run leaves no half-updated set behind.
     run "rm -rf website/static/demo"
     run "mkdir -p website/static/demo"
-    run "ffmpeg -y -loglevel error -i website/demo/hero.webm -vf fps=15 -c:v libwebp_anim -lossless 0 -q:v 70 -loop 0 -an website/static/demo/hero.webp"
-    run "ffmpeg -y -loglevel error -sseof -0.5 -i website/demo/hero.webm -frames:v 1 -c:v libwebp -q:v 80 website/static/demo/hero-still.webp"
+    run "ffmpeg -y -loglevel error -i website/demo/hero-dark.webm -vf fps=15 -c:v libwebp_anim -lossless 0 -q:v 70 -loop 0 -an website/static/demo/hero-dark.webp"
+    run "ffmpeg -y -loglevel error -sseof -0.5 -i website/demo/hero-dark.webm -frames:v 1 -c:v libwebp -q:v 80 website/static/demo/hero-dark-still.webp"
+    run "ffmpeg -y -loglevel error -i website/demo/hero-light.webm -vf fps=15 -c:v libwebp_anim -lossless 0 -q:v 70 -loop 0 -an website/static/demo/hero-light.webp"
+    run "ffmpeg -y -loglevel error -sseof -0.5 -i website/demo/hero-light.webm -frames:v 1 -c:v libwebp -q:v 80 website/static/demo/hero-light-still.webp"
   }
 
   task serve desc="preview the site locally" {
@@ -107,7 +118,7 @@ group docs desc="documentation site" {
     opt base-url string default=#null desc="override the site's base URL"
 
     run "hugo build --source website --minify --cleanDestinationDir" {
-      arg "--baseURL" (var)base-url
+      arg --baseURL (var)base-url
     }
   }
 }
