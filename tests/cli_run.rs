@@ -57,7 +57,9 @@ fn unknown_task_exits_2() {
         .arg("nope")
         .assert()
         .code(2)
-        .stderr(predicate::str::contains("rask: unknown task `nope`"));
+        .stderr(predicate::str::contains(
+            "rask: unknown task or group `nope`",
+        ));
 }
 
 #[test]

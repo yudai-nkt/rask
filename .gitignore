@@ -1,5 +1,6 @@
 /target
 /dist
+/registries/pypi/.venv
 
 /website/public
 /website/resources
