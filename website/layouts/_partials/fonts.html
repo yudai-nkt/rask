@@ -1,23 +1,30 @@
 {{- /*
-  Nunito, the typeface of the wordmark, fetched at build time from a pinned Fontsource
-  release so the repository holds no font files. Published as fonts/nunito-latin.woff2
-  (the path style.css loads) with its license beside it as fonts/OFL.txt.
-  Returns the font resource, for the preload link.
+  The site's fonts, fetched at build time from pinned Fontsource releases so the repository
+  holds no font files:
+  - Nunito, the typeface of the wordmark, published as fonts/nunito-latin.woff2 with its
+    license as fonts/OFL.txt.
+  - Maple Mono, the typeface of the code (and of the demo), published as
+    fonts/maple-mono-latin-<weight>-<style>.woff2 with its license as fonts/maple-mono-OFL.txt.
+  style.css loads them from those paths. Returns the Nunito resource, for the preload link.
 */ -}}
-{{- $base := "https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5.3.1/" -}}
+{{- $fetch := dict
+  "fonts/nunito-latin.woff2" "https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5.3.1/files/nunito-latin-wght-normal.woff2"
+  "fonts/OFL.txt" "https://cdn.jsdelivr.net/npm/@fontsource-variable/nunito@5.3.1/LICENSE"
+  "fonts/maple-mono-latin-400-normal.woff2" "https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@5.3.1/files/maple-mono-latin-400-normal.woff2"
+  "fonts/maple-mono-latin-400-italic.woff2" "https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@5.3.1/files/maple-mono-latin-400-italic.woff2"
+  "fonts/maple-mono-latin-700-normal.woff2" "https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@5.3.1/files/maple-mono-latin-700-normal.woff2"
+  "fonts/maple-mono-OFL.txt" "https://cdn.jsdelivr.net/npm/@fontsource/maple-mono@5.3.1/LICENSE"
+-}}
 {{- $font := "" -}}
-{{- with try (resources.GetRemote (print $base "files/nunito-latin-wght-normal.woff2")) -}}
-  {{- with .Err -}}
-    {{- errorf "fetching Nunito: %s" . -}}
-  {{- else with .Value -}}
-    {{- $font = resources.Copy "fonts/nunito-latin.woff2" . -}}
-  {{- end -}}
-{{- end -}}
-{{- with try (resources.GetRemote (print $base "LICENSE")) -}}
-  {{- with .Err -}}
-    {{- errorf "fetching Nunito's license: %s" . -}}
-  {{- else with .Value -}}
-    {{- (resources.Copy "fonts/OFL.txt" .).Publish -}}
+{{- range $path, $url := $fetch -}}
+  {{- with try (resources.GetRemote $url) -}}
+    {{- with .Err -}}
+      {{- errorf "fetching %s: %s" $url . -}}
+    {{- else with .Value -}}
+      {{- $r := resources.Copy $path . -}}
+      {{- $r.Publish -}}
+      {{- if eq $path "fonts/nunito-latin.woff2" }}{{ $font = $r }}{{ end -}}
+    {{- end -}}
   {{- end -}}
 {{- end -}}
 {{- return $font -}}
