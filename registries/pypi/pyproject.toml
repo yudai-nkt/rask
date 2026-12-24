@@ -4,6 +4,8 @@ build-backend = "maturin"
 
 [project]
 name = "rask-cli"
+# PEP 639 forbids ".." in license-files, so LICENSE-* here are symlinks to the repository root.
+# https://peps.python.org/pep-0639/#add-license-files-key
 license = "MIT OR Apache-2.0"
 dynamic = ["version", "description", "readme", "keywords", "urls"]
 
