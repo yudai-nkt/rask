@@ -1,6 +1,6 @@
 # rask
 
-A task runner configured in [KDL](https://kdl.dev), for humans and coding agents.
+A task runner you'll want to cuddle.
 
 ## Feature highlights
 
