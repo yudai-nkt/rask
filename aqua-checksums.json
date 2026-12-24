@@ -176,6 +176,26 @@
       "algorithm": "sha256"
     },
     {
+      "id": "http/nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-arm64.tar.gz",
+      "checksum": "61736B6519ADCC3142ABA5A7CFFE0763CD750F96B58A27EA4C95F109D9FE6515",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "http/nodejs.org/dist/v26.15.1/node-v26.15.1-darwin-x64.tar.gz",
+      "checksum": "E03BAED9EBDF74D98987BFF133984D3546458ACE517FE6669C6E995FF0C61A32",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "http/nodejs.org/dist/v26.15.1/node-v26.15.1-linux-arm64.tar.gz",
+      "checksum": "445CBE20F8DD106DABD470C81BCB0F7758684DAC81DC2B68DFFCB8AF6DE927B5",
+      "algorithm": "sha256"
+    },
+    {
+      "id": "http/nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.gz",
+      "checksum": "1866B4E5A0116E006CDFFD40C32980429760613406DF18FA5E8900EFD0A662CD",
+      "algorithm": "sha256"
+    },
+    {
       "id": "registries/github_content/github.com/aquaproj/aqua-registry/v4.607.0/registry.yaml",
       "checksum": "B8F6F4C568DFA650AC85E0CB543E8428280FAB6373E724784A8DD181A907DF82",
       "algorithm": "sha256"

@@ -87,7 +87,7 @@ jobs:
       - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
         with:
           aqua_version: v2.66.2
-      - run: rask wheel "$TARGET"
+      - run: rask pack pypi "$TARGET"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wheel-${{ matrix.target }}
@@ -182,3 +182,40 @@ jobs:
       - run: uv run --locked --project registries/pypi pypi-attestations sign dist/*.whl
       # Files already on PyPI are skipped, so a re-run publishes only what is missing.
       - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*.whl
+
+  npm:
+    name: npm
+    needs: [pinact, release]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      # node and npm come from aqua.yaml.
+      - uses: aquaproj/aqua-installer@966f80266c2191b1b85ff936343ebb7b6d5b9ac1 # v4.2.1
+        with:
+          aqua_version: v2.66.2
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: dist-*
+          path: dist
+          merge-multiple: true
+      - run: scripts/npm.sh
+      # The binaries go first, so the launcher never points at a missing one. Versions already
+      # on npm are skipped, so a re-run publishes only what is missing.
+      - name: Publish
+        run: |
+          version=$(scripts/version.sh)
+          for dir in dist/npm/rask-cli-*/ dist/npm/rask-cli/; do
+            name=$(basename "$dir")
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "$name $version already on npm; skipping"
+            else
+              npm publish "$dir"
+            fi
+          done

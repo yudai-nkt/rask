@@ -13,7 +13,7 @@ dynamic = ["version", "description", "readme", "keywords", "urls"]
 manifest-path = "../../Cargo.toml"
 bindings = "bin"
 
-# maturin for scripts/wheel.sh, pypi-attestations for the release workflow.
+# maturin for scripts/pypi.sh, pypi-attestations for the release workflow.
 # The project itself is never installed.
 [dependency-groups]
 dev = [

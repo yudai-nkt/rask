@@ -1,0 +1,16 @@
+{
+  "name": "rask-cli",
+  "description": "A task runner configured in KDL",
+  "license": "MIT OR Apache-2.0",
+  "homepage": "https://yudai-nkt.github.io/rask",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/yudai-nkt/rask.git"
+  },
+  "type": "module",
+  "keywords": ["task-runner", "kdl", "cli", "git-hooks"],
+  "bin": {
+    "rask": "bin/rask.js"
+  },
+  "files": ["bin"]
+}
