@@ -13,9 +13,13 @@ dynamic = ["version", "description", "readme", "keywords", "urls"]
 manifest-path = "../../Cargo.toml"
 bindings = "bin"
 
-# maturin, for scripts/pypi.sh. The project itself is never installed.
+# maturin for scripts/pypi.sh, pypi-attestations for the release workflow.
+# The project itself is never installed.
 [dependency-groups]
-dev = ["maturin==1.17.0"]
+dev = [
+    "maturin==1.17.0",
+    "pypi-attestations==0.0.32",
+]
 
 [tool.uv]
 package = false

@@ -21,3 +21,4 @@ packages:
 - name: charmbracelet/vhs@v2.0.1
 - name: astral-sh/uv@0.14.0
 - name: nodejs/node@v26.15.1
+- name: cli/cli@v2.108.0
