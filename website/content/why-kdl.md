@@ -9,20 +9,20 @@ weight: 50
 Below is a minimal [KDL](https://kdl.dev) document showcasing what rask finds useful:
 
 ```kdl
-parent arg0 (type-annotation)arg1 /- arg2 key=value｛
+parent arg0 (type-annotation)arg1 /- arg2 key=value {
   child #"raw string supported: e.g., " an \"#
   child """
   multiline
   string
   """
-｝
+}
 ```
 
 In short, a document
 
-- has zero or more nodes, each of which has a string name, optionally followed by valiadic number of arguments, key-value properties, and a child nodes,
+- has zero or more nodes, each of which has a string name, optionally followed by variadic number of arguments, key-value properties, and child nodes,
 - has slashdash comments, which comment out the next component only,
-- can have a type annotation prefixed with a parenthesized name,
+- lets a node or a value carry a type annotation, a parenthesized name prefixed to it,
 - supports raw strings and multi-line strings, and
 - allows duplicated node names.
 

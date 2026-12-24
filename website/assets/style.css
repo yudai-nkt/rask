@@ -176,7 +176,6 @@ blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(-
 .hero { display: flex; flex-direction: column; align-items: center; gap: 0.875rem; padding: 1.5rem 0 2.5rem; text-align: center; }
 .hero h1 { margin: 0; font-size: clamp(1.75rem, 6.5vw, 2.5rem); line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; }
 .hero h1 > span { display: block; }
-.hero-accent { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 0.16em; text-underline-offset: 0.1em; }
 .hero-lead { margin: 0; font-size: 1.125rem; color: var(--muted); }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem 1.75rem; margin: 0.5rem 0 0; }
 .hero-actions .hero-install { padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }

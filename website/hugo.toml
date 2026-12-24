@@ -5,7 +5,7 @@ locale = "en"
 disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 
 [params]
-  description = "A task runner you'll want to cuddle."
+  description = "A task runner configured in KDL, for humans and coding agents."
 
 [markup.highlight]
   noClasses = false
