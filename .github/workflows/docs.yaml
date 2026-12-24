@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   pinact:
-    uses: ./.github/workflows/pinact.yaml
+    uses: $/.github/workflows/pinact.yaml
     permissions:
       contents: read
 
