@@ -1,0 +1,12 @@
+[build-system]
+requires = ["maturin>=1.17,<2"]
+build-backend = "maturin"
+
+[project]
+name = "rask-cli"
+license = "MIT OR Apache-2.0"
+dynamic = ["version", "description", "readme", "keywords", "urls"]
+
+[tool.maturin]
+manifest-path = "../../Cargo.toml"
+bindings = "bin"
