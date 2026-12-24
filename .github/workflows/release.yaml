@@ -174,5 +174,7 @@ jobs:
           pattern: wheel-*
           path: dist
           merge-multiple: true
+      # Writes a PEP 740 attestation next to each wheel, which uv publish uploads with it.
+      - run: uv run --locked --project registries/pypi pypi-attestations sign dist/*.whl
       # Files already on PyPI are skipped, so a re-run publishes only what is missing.
       - run: uv publish --trusted-publishing always --check-url https://pypi.org/simple/ dist/*.whl
