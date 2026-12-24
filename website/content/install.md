@@ -1,16 +1,16 @@
 ---
 title: Installation
-description: Install rask from crates.io or as a prebuilt binary.
+description: Install rask from a package registry or as a prebuilt binary.
 weight: 5
 ---
 
-The crate is named `rask-cli`, and the binary it installs is `rask`.
+rask is published under the following names. Every package installs the `rask` binary.
 
-## From crates.io
-
-```console
-$ cargo install rask-cli
-```
+| Registry | Package |
+| --- | --- |
+| [crates.io](https://crates.io/crates/rask-cli) | `rask-cli` |
+| [PyPI](https://pypi.org/project/rask-cli/) | `rask-cli` |
+| [npm](https://www.npmjs.com/package/rask-cli) | `rask-cli` |
 
 ## Prebuilt binaries
 
