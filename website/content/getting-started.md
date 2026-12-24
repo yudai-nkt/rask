@@ -4,14 +4,7 @@ description: Write a first rask.kdl, run a task, and see what it would run.
 weight: 10
 ---
 
-## Install
-
-```console
-$ cargo install rask-cli
-```
-
-The binary is named `rask`. Prebuilt binaries are on
-[GitHub Releases](https://github.com/yudai-nkt/rask/releases).
+[Install rask](install.md) first.
 
 ## A first task
 
