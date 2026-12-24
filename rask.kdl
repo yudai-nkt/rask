@@ -78,6 +78,14 @@ task dist desc="build a release archive for a target into dist/" {
   }
 }
 
+task wheel desc="build a PyPI wheel for a target into dist/" {
+  pos target string desc="Rust target triple"
+
+  run "scripts/wheel.sh" {
+    arg (var)target
+  }
+}
+
 task check-version desc="check a release tag against Cargo.toml" {
   pos tag string desc="tag, e.g. v0.1.0"
 
