@@ -131,7 +131,7 @@ pub fn main_with(args: Vec<String>, env: &Env) -> i32 {
         return run_in_group(&config, &root, group, rest, cli.dry_run, interactive);
     }
     let Some(task) = config.task(first).filter(|t| t.group.is_none()) else {
-        eprintln!("rask: unknown task `{first}`");
+        eprintln!("rask: unknown task or group `{first}`");
         return 2;
     };
     run_task(&config, &root, task, rest, cli.dry_run, interactive)

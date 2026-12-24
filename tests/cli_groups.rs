@@ -106,7 +106,7 @@ fn dotted_name_is_not_a_cli_name() {
         .args(["fmt.rust"])
         .assert()
         .code(2)
-        .stderr(predicate::str::contains("unknown task `fmt.rust`"));
+        .stderr(predicate::str::contains("unknown task or group `fmt.rust`"));
 }
 
 #[test]
@@ -116,7 +116,7 @@ fn group_task_name_alone_is_unknown() {
         .args(["rust"])
         .assert()
         .code(2)
-        .stderr(predicate::str::contains("unknown task `rust`"));
+        .stderr(predicate::str::contains("unknown task or group `rust`"));
 }
 
 const HOOK_GROUP: &str = "group hook { task x { run \"echo x\" } }";
