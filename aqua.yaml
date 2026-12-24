@@ -20,3 +20,4 @@ packages:
 - name: gohugoio/hugo@v0.172.4
 - name: charmbracelet/vhs@v2.0.1
 - name: astral-sh/uv@0.14.0
+- name: nodejs/node@v26.15.1
