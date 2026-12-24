@@ -23,6 +23,14 @@ platform:
 $ cargo binstall rask-cli
 ```
 
+## With mise
+
+[mise](https://mise.jdx.dev) installs the prebuilt binary from GitHub Releases:
+
+```console
+$ mise use -g github:yudai-nkt/rask
+```
+
 ## Check the installation
 
 ```console
