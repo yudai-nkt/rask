@@ -28,7 +28,7 @@ concurrency:
 
 jobs:
   pinact:
-    uses: ./.github/workflows/pinact.yaml
+    uses: $/.github/workflows/pinact.yaml
     permissions:
       contents: read
 
@@ -74,7 +74,7 @@ jobs:
           mkdir -p ~/.local/share/fonts/maple-mono-nl
           unzip -o -j "$RUNNER_TEMP/$ARCHIVE" '*.ttf' -d ~/.local/share/fonts/maple-mono-nl
           fc-cache -f
-          fc-match "Maple Mono NL" | grep -q MapleMonoNL
+          [[ $(fc-match "Maple Mono NL") == *MapleMonoNL* ]]
       - name: Record the demo
         run: rask docs demo
       # Pull requests and runs on other branches only check that the site builds.
