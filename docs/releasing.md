@@ -3,20 +3,23 @@
 Releases are cut by pushing a `vX.Y.Z` tag. `.github/workflows/release.yaml` then checks
 the tag against `Cargo.toml`, builds archives for four targets, creates the GitHub Release
 (archives, `rask-vX.Y.Z-checksums.txt`, build provenance, generated notes), and publishes
-`rask-cli` to crates.io via Trusted Publishing.
+`rask-cli` to crates.io, PyPI and npm via trusted publishing. Every package takes its
+version from `Cargo.toml`.
 
 The build steps are rask tasks, so they can be run locally:
 
 ```console
 $ rask check-version v0.1.0
 $ rask dist aarch64-apple-darwin   # writes dist/rask-v0.1.0-aarch64-apple-darwin.tar.gz
+$ rask pack pypi aarch64-apple-darwin   # writes the wheel to dist/
+$ rask pack npm   # stages the npm packages under dist/npm from the archives in dist/
 ```
 
 The documentation site (`website/`) is deployed to GitHub Pages from `main` by
 `.github/workflows/docs.yaml`, not by releases. Before the first deploy, set
 Settings → Pages → Source to "GitHub Actions" once.
 
-## First release (v0.1.0, once)
+## First release on crates.io (v0.1.0, done)
 
 crates.io Trusted Publishing can only be configured for a crate that already exists, so the
 first version is published by hand. The tag goes first, so the crate is published from the
@@ -37,6 +40,29 @@ exact commit the workflow has already built and released.
    the workflow succeeds.
 7. Revoke the API token from step 4.
 
+## First release on PyPI and npm (v0.3.0, once)
+
+Neither registry has `rask-cli` yet, so trusted publishing is set up before the tag.
+
+1. On GitHub, create the environments `pypi` and `npm` (Settings → Environments). The
+   `pypi` and `npm` jobs run in them, and the trusted publishers below name them.
+2. On PyPI, add a pending publisher (Account → Publishing): project `rask-cli`, owner
+   `yudai-nkt`, repository `rask`, workflow `release.yaml`, environment `pypi`. PyPI creates
+   the project on the first upload.
+3. On npm, trusted publishing can only be configured for a package that exists. Create
+   each of the five packages (`rask-cli`, `rask-cli-linux-x64`, `rask-cli-linux-arm64`,
+   `rask-cli-darwin-arm64`, `rask-cli-darwin-x64`) with staged publishing (npm 11.15.0 or
+   later): from a directory holding only `{"name": "<package>", "version": "0.0.0"}` as
+   `package.json`, run `npm stage publish`. npm then publishes a public placeholder version
+   `0.0.0-stage`, which creates the package; the staged `0.0.0` stays hidden until approved.
+   Reject it (`npm stage reject <stage-id>`) instead of approving it.
+4. On npmjs.com, add a trusted publisher to each package (Settings → Trusted publishing →
+   GitHub Actions): owner `yudai-nkt`, repository `rask`, workflow `release.yaml`,
+   environment `npm`, with `npm publish` allowed. A new configuration expires unless it
+   publishes successfully within 2 days, so do this right before the tag.
+5. Release as below. Check that the `PyPI` and `npm` jobs pass and that `rask-cli` 0.3.0
+   is on both registries.
+
 ## Every later release
 
 1. Update the site (`website/content/`) for the release on `main`: the site documents the
@@ -45,10 +71,11 @@ exact commit the workflow has already built and released.
 3. Commit as `chore: release vX.Y.Z` and get it onto `main`.
 4. Run `rask check-version vX.Y.Z` on that commit.
 5. Push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
-6. Check the GitHub Release assets and the new version on crates.io.
+6. Check the GitHub Release assets and the new version on crates.io, PyPI and npm.
 
 If `check` or a build fails, nothing has been released yet: fix it on `main`, delete the tag
 (`git push origin :refs/tags/vX.Y.Z && git tag -d vX.Y.Z`), and tag again.
-If only the `crates.io` job fails, the GitHub Release already exists: fix the cause
-(e.g. the trusted publisher settings) and re-run the workflow. Re-runs are safe: an
-immutable published release is left as it is, and an existing crate version is skipped.
+If only a publishing job (`crates.io`, `PyPI` or `npm`) fails, the GitHub Release already
+exists: fix the cause (e.g. the trusted publisher settings) and re-run the workflow. Re-runs
+are safe: an immutable published release is left as it is, and a version or file already on
+a registry is skipped.
