@@ -146,5 +146,5 @@ it. Run it again after adding a hook to `rask.kdl`.
 | `0` | The task succeeded, or `--dry-run` / `--help` printed its output. |
 | the command's status | A command of the task failed; rask stops there and exits with that command's status. |
 | `1` | `rask hook run`: at least one task of the hook failed. |
-| `2` | rask could not run the task: no `rask.kdl`, an error in it, an unknown task, a wrong or missing input. Also `rask` with no task outside a terminal (after printing the JSON task list). |
+| `2` | rask could not run the task: no `rask.kdl`, an error in it, an unknown task or group, a wrong or missing input. Also `rask` with no task outside a terminal (after printing the JSON task list). |
 | `130` | The picker or an input prompt was cancelled. |
