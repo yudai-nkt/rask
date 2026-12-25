@@ -13,7 +13,7 @@ task fmt desc="format Rust code" {
   flag check desc="only check formatting; do not write"
 
   run "cargo fmt" {
-    opt "--check" if=check
+    arg "--check" if=check
   }
 }
 ```
@@ -24,14 +24,9 @@ $ rask --dry-run fmt --check
 cargo fmt --check
 ```
 
-## Install
-
-- `cargo install rask-cli` (the binary is named `rask`)
-- Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple Silicon, Intel) on
-  [GitHub Releases](https://github.com/yudai-nkt/rask/releases)
-
 ## Documentation
 
+- [Installation](install.md): install rask from crates.io or as a prebuilt binary.
 - [Getting started](getting-started.md): write a first `rask.kdl` and run it.
 - [Configuration](config/index.md): every node of `rask.kdl`, a page per node.
 - [Command line](cli.md): how to run tasks, global options and exit codes.

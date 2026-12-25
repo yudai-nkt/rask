@@ -19,7 +19,7 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "cargo fmt" {
-      opt "--check" if=check
+      arg "--check" if=check
     }
   }
 
@@ -27,9 +27,9 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "shfmt --indent 2" {
-      opt "--diff" if=check
-      opt "--write" unless=check
-      pos "scripts"
+      arg "--diff" if=check
+      arg "--write" unless=check
+      arg "scripts"
     }
   }
 }
@@ -64,15 +64,15 @@ group lint desc="run linters" {
 
 ## An optional filter
 
-`default=#null` makes the arg optional, and the `pos` that uses it disappears when it is
+`default=#null` makes the `pos` optional, and the `arg` that uses it disappears when it is
 left out:
 
 ```kdl
 task test desc="run tests" {
-  arg filter string default=#null desc="only run tests whose name contains this"
+  pos filter string default=#null desc="only run tests whose name contains this"
 
   run "cargo test --locked" {
-    pos (var)filter
+    arg (var)filter
   }
 }
 ```
@@ -128,21 +128,21 @@ task pin desc="pin GitHub Actions by full commit SHA" {
   env GITHUB_TOKEN default=(cmd)"gh auth token"
 
   run "pinact run" {
-    opt "--check" "--verify-comment" if=check
+    arg "--check" "--verify-comment" if=check
   }
 }
 ```
 
 ## Tasks that take a value
 
-A required arg is prompted for in a terminal, and is an error elsewhere:
+A required `pos` is prompted for in a terminal, and is an error elsewhere:
 
 ```kdl
 task dist desc="build a release archive for a target into dist/" {
-  arg target string desc="Rust target triple"
+  pos target string desc="Rust target triple"
 
   run "scripts/dist.sh" {
-    pos (var)target
+    arg (var)target
   }
 }
 ```

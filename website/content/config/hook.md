@@ -10,7 +10,7 @@ A hook runs tasks from a git hook.
 group fmt {
   task rust {
     flag check
-    run "cargo fmt" { opt "--check" if=check }
+    run "cargo fmt" { arg "--check" if=check }
   }
 }
 
@@ -50,9 +50,9 @@ hook <git-hook-name> [parallel=#true] {
 - Calls in a hook are written from the top level, so a task in a group is
   `call fmt.rust`.
 - When rask loads the file it checks that each called task exists and that the
-  properties name its flags and options. The values themselves (a missing required
+  properties name its flags and opts. The values themselves (a missing required
   input, a value that is not an int or not one of the choices) are checked when the hook
-  runs.
+  runs; [`rask doctor`](../cli.md#checking-raskkdl) checks them beforehand.
 
 ## changed
 
@@ -64,7 +64,7 @@ Skips the hook when no staged file matches the glob. Only in `pre-commit`.
 
 | Argument | Meaning |
 |---|---|
-| `glob` | A glob such as `**/*.rs`, matched against paths relative to the directory of `rask.kdl`. Checked when the hook runs. |
+| `glob` | A glob such as `**/*.rs`, matched against paths relative to the directory of `rask.kdl`. Checked when the hook runs, and by `rask doctor`. |
 
 ## Installing hooks
 
