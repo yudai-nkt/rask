@@ -10,7 +10,7 @@ rask is published under the following names. Every package installs the `rask` b
 | --- | --- |
 | [crates.io](https://crates.io/crates/rask-cli) | `rask-cli` |
 | [PyPI](https://pypi.org/project/rask-cli/) | `rask-cli` |
-| [npm](https://www.npmjs.com/package/rask-cli) | `rask-cli` |
+| [npm](https://www.npmjs.com/package/@yudai-nkt/rask-cli) | `@yudai-nkt/rask-cli` |
 
 ## Prebuilt binaries
 

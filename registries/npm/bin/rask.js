@@ -3,7 +3,7 @@
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
-const pkg = `rask-cli-${process.platform}-${process.arch}`;
+const pkg = `@yudai-nkt/rask-cli-${process.platform}-${process.arch}`;
 let bin;
 try {
   bin = fileURLToPath(import.meta.resolve(`${pkg}/bin/rask`));
