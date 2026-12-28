@@ -1,5 +1,5 @@
 {
-  "name": "rask-cli",
+  "name": "@yudai-nkt/rask-cli",
   "description": "A task runner configured in KDL",
   "license": "MIT OR Apache-2.0",
   "homepage": "https://yudai-nkt.github.io/rask",
@@ -12,5 +12,8 @@
   "bin": {
     "rask": "bin/rask.js"
   },
-  "files": ["bin"]
+  "files": ["bin"],
+  "publishConfig": {
+    "access": "public"
+  }
 }

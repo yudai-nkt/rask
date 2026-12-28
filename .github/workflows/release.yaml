@@ -208,7 +208,7 @@ jobs:
         run: |
           version=$(scripts/version.sh)
           for dir in dist/npm/rask-cli-*/ dist/npm/rask-cli/; do
-            name=$(basename "$dir")
+            name=$(jq -r .name "$dir/package.json")
             if npm view "$name@$version" version >/dev/null 2>&1; then
               echo "$name $version already on npm; skipping"
             else

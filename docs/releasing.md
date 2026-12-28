@@ -40,9 +40,10 @@ exact commit the workflow has already built and released.
    the workflow succeeds.
 7. Revoke the API token from step 4.
 
-## First release on PyPI and npm (v0.3.0, once)
+## First release on PyPI (v0.3.0) and npm (v0.3.1), once
 
-Neither registry has `rask-cli` yet, so trusted publishing is set up before the tag.
+Neither registry has the packages yet, so trusted publishing is set up before the tag. On npm
+the packages are scoped: npm refuses `rask-cli` as too similar to an existing package.
 
 1. On GitHub, create the environments `pypi` and `npm` (Settings → Environments). The
    `pypi` and `npm` jobs run in them, and the trusted publishers below name them.
@@ -50,18 +51,19 @@ Neither registry has `rask-cli` yet, so trusted publishing is set up before the 
    `yudai-nkt`, repository `rask`, workflow `release.yaml`, environment `pypi`. PyPI creates
    the project on the first upload.
 3. On npm, trusted publishing can only be configured for a package that exists. Create
-   each of the five packages (`rask-cli`, `rask-cli-linux-x64`, `rask-cli-linux-arm64`,
-   `rask-cli-darwin-arm64`, `rask-cli-darwin-x64`) with staged publishing (npm 11.15.0 or
+   each of the five packages (`@yudai-nkt/rask-cli`, `@yudai-nkt/rask-cli-linux-x64`,
+   `@yudai-nkt/rask-cli-linux-arm64`, `@yudai-nkt/rask-cli-darwin-arm64`,
+   `@yudai-nkt/rask-cli-darwin-x64`) with staged publishing (npm 11.15.0 or
    later): from a directory holding only `{"name": "<package>", "version": "0.0.0"}` as
-   `package.json`, run `npm stage publish`. npm then publishes a public placeholder version
+   `package.json`, run `npm stage publish --access public`. npm then publishes a public placeholder version
    `0.0.0-stage`, which creates the package; the staged `0.0.0` stays hidden until approved.
    Reject it (`npm stage reject <stage-id>`) instead of approving it.
 4. On npmjs.com, add a trusted publisher to each package (Settings → Trusted publishing →
    GitHub Actions): owner `yudai-nkt`, repository `rask`, workflow `release.yaml`,
    environment `npm`, with `npm publish` allowed. A new configuration expires unless it
    publishes successfully within 2 days, so do this right before the tag.
-5. Release as below. Check that the `PyPI` and `npm` jobs pass and that `rask-cli` 0.3.0
-   is on both registries.
+5. Release as below. Check that the `PyPI` or `npm` job passes and that the new version is
+   on the registry.
 
 ## Every later release
 

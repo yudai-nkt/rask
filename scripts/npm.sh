@@ -1,6 +1,8 @@
 #!/bin/sh
 # Stages the npm packages under dist/npm from the release archives in dist/ (see scripts/dist.sh):
-# rask-cli-<os>-<cpu> per archive, holding its binary, and rask-cli, the launcher that depends on them.
+# @yudai-nkt/rask-cli-<os>-<cpu> per archive, holding its binary, and @yudai-nkt/rask-cli, the launcher
+# that depends on them. Each goes in a directory named without the scope.
+# The scope is there because npm refuses rask-cli as too similar to an existing package.
 set -eu
 cd "$(dirname "$0")/.."
 version=$(scripts/version.sh)
@@ -21,12 +23,12 @@ for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple
   *-linux-*) os=linux ;;
   *-darwin) os=darwin ;;
   esac
-  name="rask-cli-$os-$cpu"
+  name="@yudai-nkt/rask-cli-$os-$cpu"
   npm pkg set --prefix "$main" "optionalDependencies.$name=$version"
 
   archive="dist/rask-v$version-$target.tar.gz"
   [ -f "$archive" ] || continue
-  dir="$out/$name"
+  dir="$out/rask-cli-$os-$cpu"
   mkdir -p "$dir/bin"
   tar -xzf "$archive" -C "$dir/bin" rask
   cp LICENSE-MIT LICENSE-APACHE "$dir/"
@@ -42,7 +44,10 @@ for target in x86_64-unknown-linux-musl aarch64-unknown-linux-musl aarch64-apple
   },
   "os": ["$os"],
   "cpu": ["$cpu"],
-  "files": ["bin"]
+  "files": ["bin"],
+  "publishConfig": {
+    "access": "public"
+  }
 }
 EOF
 done
