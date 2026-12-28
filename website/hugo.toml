@@ -63,6 +63,10 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
   weight = 10
 [[menus.main]]
   parent = "guide"
+  pageRef = "/install"
+  weight = 5
+[[menus.main]]
+  parent = "guide"
   pageRef = "/getting-started"
   weight = 10
 [[menus.main]]

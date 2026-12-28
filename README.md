@@ -22,7 +22,7 @@ task fmt desc="format Rust code" {
   flag check desc="only check formatting; do not write"
 
   run "cargo fmt" {
-    opt "--check" if=check
+    arg "--check" if=check
   }
 }
 ```
@@ -36,20 +36,12 @@ $ rask fmt --check  # runs: cargo fmt --check
 
 ## Installation
 
-You can install rask from crates.io. The crate is named `rask-cli`, and the binary it
-installs is `rask`.
-
 ```sh
 cargo install rask-cli
 ```
 
-Prebuilt binaries for Linux (x86_64, aarch64) and macOS (Apple Silicon, Intel) are also
-available on [GitHub Releases](https://github.com/yudai-nkt/rask/releases).
-[cargo-binstall](https://github.com/cargo-bins/cargo-binstall) installs one of them for you:
-
-```sh
-cargo binstall rask-cli
-```
+The crate is named `rask-cli`, and the binary it installs is `rask`. For prebuilt binaries
+and other ways to install, see [Installation](https://yudai-nkt.github.io/rask/install/).
 
 ## Documentation
 

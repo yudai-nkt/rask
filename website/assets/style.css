@@ -172,14 +172,14 @@ pre { overflow-x: auto; padding: 0.9rem 1rem; border-radius: 6px; border: 1px so
 table { border-collapse: collapse; width: 100%; display: block; overflow-x: auto; margin: 1rem 0; }
 th, td { border: 1px solid var(--border); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
 blockquote { margin: 1rem 0; padding: 0.25rem 1rem; border-left: 4px solid var(--accent); color: var(--muted); }
-/* The home page's hero: the headline, the install command and the recorded demo, centred. */
+/* The home page's hero: the headline, the install button and the recorded demo, centred. */
 .hero { display: flex; flex-direction: column; align-items: center; gap: 0.875rem; padding: 1.5rem 0 2.5rem; text-align: center; }
 .hero h1 { margin: 0; font-size: clamp(1.75rem, 6.5vw, 2.5rem); line-height: 1.1; font-weight: 900; letter-spacing: -0.02em; }
 .hero h1 > span { display: block; }
 .hero-lead { margin: 0; font-size: 1.125rem; color: var(--muted); }
 .hero-actions { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.75rem 1.75rem; margin: 0.5rem 0 0; }
-.hero-actions .hero-install { padding: 0.6rem 1rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; }
-.hero-install span { color: var(--muted); }
+.hero-actions .hero-install { padding: 0.6rem 1.25rem; border-radius: 8px; background: var(--accent); color: var(--ink); text-decoration: none; }
+.hero-actions .hero-install:hover { filter: brightness(0.95); }
 .hero-actions a { font-weight: 800; }
 /* The recording is in the code blocks' theme for each mode. */
 .hero-demo {

@@ -4,14 +4,7 @@ description: Write a first rask.kdl, run a task, and see what it would run.
 weight: 10
 ---
 
-## Install
-
-```console
-$ cargo install rask-cli
-```
-
-The binary is named `rask`. Prebuilt binaries are on
-[GitHub Releases](https://github.com/yudai-nkt/rask/releases).
+[Install rask](install.md) first.
 
 ## A first task
 
@@ -20,11 +13,11 @@ Create `rask.kdl` at the root of your project:
 ```kdl
 task test desc="run tests" {
   flag release desc="test in release mode"
-  arg filter string default=#null desc="only run tests whose name contains this"
+  pos filter string default=#null desc="only run tests whose name contains this"
 
   run "cargo test" {
-    opt "--release" if=release
-    pos (var)filter
+    arg "--release" if=release
+    arg (var)filter
   }
 }
 ```
@@ -32,10 +25,10 @@ task test desc="run tests" {
 The task `test` has two inputs:
 
 - `flag release` becomes `--release` on the command line;
-- `arg filter` is an optional positional value (`default=#null` means it may be left out).
+- `pos filter` is an optional positional value (`default=#null` means it may be left out).
 
-Under `run`, `opt` and `pos` append to the command in written order. `opt "--release"`
-is added only when the flag is set (`if=release`), and `pos (var)filter` passes the
+Under `run`, each `arg` appends to the command in written order. `arg "--release"`
+is added only when the flag is set (`if=release`), and `arg (var)filter` passes the
 filter, or nothing when it is left out.
 
 ## Run it
@@ -80,6 +73,6 @@ status 2, so a caller can learn what tasks exist and how to invoke them. See
 
 ## Next
 
-- [Configuration](config/index.md) covers every node: options with types and choices,
+- [Configuration](config/index.md) covers every node: inputs with types and choices,
   environment variables, tasks that call other tasks, groups, and git hooks.
 - [Recipes](recipes.md) shows complete examples.

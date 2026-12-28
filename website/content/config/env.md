@@ -10,7 +10,7 @@ calls.
 ```kdl
 task pin desc="pin GitHub Actions" {
   flag verbose
-  option level string default=#null
+  opt level string default=#null
   env GITHUB_TOKEN default=(cmd)"gh auth token"
   env LOG_LEVEL (var)level
   env RUST_LOG "debug" if=verbose
@@ -45,7 +45,7 @@ env <NAME> default=<value> [if=<flag> | unless=<flag>]
   it.
 - A called task gets the caller's variables; what it sets with `env` stays inside that
   call.
-- `if=` and `unless=` work as on [`opt` and `pos`](run.md#conditions-if-and-unless): a
+- `if=` and `unless=` work as on [`arg`](run.md#conditions-if-and-unless): a
   line takes at most one of them.
 - `--dry-run` shows the variables as `export` lines before the commands.
 
@@ -54,5 +54,5 @@ env <NAME> default=<value> [if=<flag> | unless=<flag>]
 | Value | Sets |
 |---|---|
 | a string or an int | That value. |
-| `(var)<name>` | The value of an option or arg of the task (not a variadic arg). If it refers to an input left out with `default=#null`, the line is dropped. |
+| `(var)<name>` | The value of an `opt` or `pos` input of the task (not a variadic `pos`). If it refers to an input left out with `default=#null`, the line is dropped. |
 | `(cmd)"<command>"` | The standard output of a shell command, with trailing newlines removed. If the command fails, the task fails. In `default=`, it runs only when the value is needed. |

@@ -27,10 +27,10 @@ Each node has its own page. Indentation shows which node goes inside which:
 
 ```text
 task <name>                   a task, run as rask <name>
-├── flag, option, arg         its command-line inputs
+├── flag, opt, pos            its command-line inputs
 ├── env                       an environment variable for its commands
 ├── run "<command>"           a command to run
-│   └── opt, pos              words appended to the command
+│   └── arg                   words appended to the command
 └── call <task>               another task to run
 group <name>                  tasks under a shared first word
 └── task <name>
@@ -42,8 +42,8 @@ hook <git-hook>               tasks to run from a git hook
 | Page | Nodes |
 |---|---|
 | [task](task.md) | `task` |
-| [Inputs](inputs.md) | `flag`, `option`, `arg`, `choices` |
-| [run](run.md) | `run`, `opt`, `pos` |
+| [Inputs](inputs.md) | `flag`, `opt`, `pos`, `choices` |
+| [run](run.md) | `run`, `arg` |
 | [env](env.md) | `env` |
 | [call](call.md) | `call` |
 | [group](group.md) | `group` |
@@ -56,5 +56,10 @@ the node name), its properties (`key=value`), the nodes it may contain, and an e
 
 Mistakes in the file — an unknown node, a reference to an undeclared input, a call to a
 task that does not exist — are reported when rask loads it, before anything runs, with
-the location in the file. The exceptions are in hooks: the input values of a hook's calls
-and its `changed` glob are checked when the hook runs.
+the location in the file. Every mistake is reported at once, not only the first. The
+exceptions are in hooks: the input values of a hook's calls and its `changed` glob are
+checked when the hook runs.
+
+[`rask doctor`](../cli.md#checking-raskkdl) reports all of these, the hook ones included,
+without running anything, along with warnings for things that are probably wrong, such as
+an input nothing uses.
