@@ -146,8 +146,8 @@ to a hook are accepted and ignored.
 into a shell:
 
 - `env` variables come first, as `export` lines;
-- a called task is introduced by a `# <task> <inputs>` comment line, and wrapped in
-  `( ... )` when it sets variables of its own;
+- a called task is introduced by a `# <task> <inputs>` comment line, followed by its own
+  `export` lines and commands;
 - `(cmd)` values are shown as `$(...)`, not run.
 
 For a `check` task that calls `fmt.rust` with `check=#true` and then `test`:
