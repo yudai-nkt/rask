@@ -94,8 +94,8 @@ hook <git-hook-name> [parallel=#true] {
 }
 ```
 
-Tasks to run from a git hook. See [`rask hook install`](cli.md#git-hooks) and
-[`rask hook run`](cli.md#git-hooks).
+Tasks to run from a git hook. See [`rask hook install`](cli.md#rask-hook-install) and
+[`rask hook run`](cli.md#rask-hook-run).
 
 | Argument | Meaning |
 |---|---|
@@ -361,5 +361,5 @@ is not given:
   with their location in the file. Every mistake is reported at once.
 - The exceptions are in hooks: the input values of a hook's calls and the `changed` glob
   are checked when the hook runs.
-- [`rask doctor`](cli.md#checking-raskkdl) reports all of these, the hook ones included,
+- [`rask doctor`](cli.md#rask-doctor) reports all of these, the hook ones included,
   without running anything.

@@ -1,60 +1,146 @@
 ---
 title: Command line
 linkTitle: CLI
-description: How to run tasks, rask's own options, the JSON task list, checking rask.kdl, git hooks and exit codes.
+description: The rask commands — rask, rask doctor, rask hook install, rask hook run — their options, the --dry-run output, the JSON task list and exit statuses.
 weight: 30
 ---
 
 ```text
-rask [OPTIONS] <task> [inputs...]
-rask [OPTIONS] <group> <task> [inputs...]
+rask [OPTIONS] [<task> [inputs...]]
+rask [OPTIONS] <group> [<task> [inputs...]]
 rask [OPTIONS] --task <task> [inputs...]
 rask doctor
 rask hook install [--force]
 rask hook run <name>
 ```
 
-## Running a task
-
-`rask <task>` runs a top-level task; `rask <group> <task>` runs a task in a group. The
-words after the task are its inputs: `--flag`, `--option <value>` (or
-`--option=<value>`) and positional args.
-
-```console
-$ rask test --release parser
-$ rask fmt rust --check
-```
-
-`--help` after a task prints its inputs; after a group, its tasks:
-
-```console
-$ rask fmt --help
-format code
-
-Usage: rask fmt <TASK> [ARGS]...
-
-Tasks:
-  rust  format Rust code
-  sh    format shell scripts with shfmt
-```
-
 rask finds `rask.kdl` in the current directory or the nearest parent, and runs commands
 from the directory that holds it.
 
-## Options
+## rask
 
-rask's own options go **before** the task name; after it, they would be the task's
-inputs.
+```text
+rask [OPTIONS] [<task> [inputs...]]
+rask [OPTIONS] <group> [<task> [inputs...]]
+```
+
+Runs a task.
+
+| Argument | Meaning |
+|---|---|
+| `task` | A top-level task, or with `group`, a task of that group. |
+| `group` | A [group](config.md#group). |
+| `inputs` | The task's [inputs](config.md#flag): `--flag`, `--opt <value>` or `--opt=<value>`, and positional values. |
+
+- `--help` after a task prints its inputs; after a group, the group's tasks:
+
+  ```text
+  format code
+
+  Usage: rask fmt <TASK> [ARGS]...
+
+  Tasks:
+    rust  format Rust code
+    sh    format shell scripts with shfmt
+  ```
+
+- With no task, or a group with no task:
+  - in a terminal (stdin and stderr are terminals, and no `--no-interactive`), rask shows
+    a picker of the tasks (limited to the group's), then asks for the chosen task's
+    inputs;
+  - otherwise it prints the [JSON task list](#json-task-list) on stderr and exits with
+    status 2.
+- When a required input is missing, rask asks for it in a terminal and fails otherwise.
+- Esc or Ctrl-C in the picker or a prompt cancels with exit status 130.
+- A task or group named like a built-in command (`doctor`, `hook`, `help`) is reached
+  only with `--task`.
+
+### Options
+
+rask's own options go **before** the task name; after it, they are the task's inputs.
 
 | Option | Effect |
 |---|---|
-| `--dry-run` | Print the commands the task would run instead of running them. |
+| `--dry-run` | Print the commands the task would run instead of running them; see [dry-run output](#dry-run-output). |
 | `--no-interactive` | Never prompt. With no task, print the task list as JSON. |
-| `--task <task> [inputs...]` | Run a task whose name matches a built-in command (`doctor`, `hook`, `help`). Put it last: it takes the rest of the line. |
+| `--task <task> [inputs...]` | Run a task whose name matches a built-in command. It takes the rest of the line, so it goes last. |
 | `-h`, `--help` | Print help. |
 | `-V`, `--version` | Print the version. |
 
-### --dry-run
+## rask doctor
+
+```text
+rask doctor
+```
+
+Checks `rask.kdl` without running anything and reports every problem at once.
+
+- **Errors**: every mistake that stops rask from loading the file (see
+  [errors](config.md#errors)), and the mistakes in hooks that are otherwise found only
+  when the hook runs: a call's input values and the `changed` glob.
+- **Warnings**: things that are probably wrong but do not stop anything:
+  - an input that no `arg`, `env`, `if=` or `unless=` uses;
+  - a task or group named like a built-in command, which `rask <name>` does not reach.
+- Each problem is shown with its place in the file and a code such as
+  `rask::unused_input`.
+- The problems and the closing count go to stderr. When there are none,
+  `no problems found` goes to stdout.
+- It does not check that the commands of `run` exist.
+
+```text
+rask::unknown_task
+
+  × task `lint` calls unknown task `nope`
+   ╭─[/path/to/project/rask.kdl:7:13]
+ 6 │ task fmt { run "cargo fmt" }
+ 7 │ task lint { call nope }
+   ·             ─────┬────
+   ·                  ╰── no such task
+   ╰────
+
+rask::unused_input
+
+  ⚠ `mode` is declared but never used
+   ╭─[/path/to/project/rask.kdl:3:3]
+ 2 │   flag check
+ 3 │   opt mode string default="check"
+   ·   ───────────────┬───────────────
+   ·                  ╰── never used
+ 4 │   run "shfmt" { arg "-d" if=check }
+   ╰────
+  help: refer to it with (var)mode, or remove it
+
+1 error, 1 warning
+```
+
+## rask hook install
+
+```text
+rask hook install [--force]
+```
+
+Installs every [hook](config.md#hook) in `rask.kdl` into the repository's hooks
+directory, honoring `core.hooksPath` and worktrees.
+
+| Option | Effect |
+|---|---|
+| `--force` | Overwrite hooks that rask did not write. |
+
+- Each installed hook is a short script that runs `rask hook run <name>`, so `rask` must
+  be on the `PATH` when git runs it.
+- Without `--force`, it refuses to overwrite a hook that rask did not write.
+- A hook added to `rask.kdl` later needs another `rask hook install`.
+
+## rask hook run
+
+```text
+rask hook run <name>
+```
+
+Runs the [hook](config.md#hook) `name`, the same way git does. The arguments git passes
+to a hook are accepted and ignored.
+
+## Dry-run output
 
 `--dry-run` prints what would run, one command per line, in a form that can be pasted
 into a shell:
@@ -66,30 +152,16 @@ into a shell:
 
 For a `check` task that calls `fmt.rust` with `check=#true` and then `test`:
 
-```console
-$ rask --dry-run check
+```text
 # fmt rust --check
 cargo fmt --check
 # test
 cargo test --locked
 ```
 
-## Running without a task
+## JSON task list
 
-`rask` with no task name:
-
-- **In a terminal** (stdin and stderr are terminals, and no `--no-interactive`), it shows
-  a picker of tasks, then asks for the chosen task's inputs. Esc or Ctrl-C cancels with
-  exit status 130.
-- **Otherwise** it prints the task list as JSON on stderr and exits with status 2.
-
-`rask <group>` with no task name does the same, limited to the group's tasks.
-
-When a task is named but a required input is missing, rask asks for it in a terminal and
-fails otherwise.
-
-### The JSON task list
-
+Printed on stderr by `rask` with no task outside a terminal, or with `--no-interactive`.
 Keys are printed in alphabetical order; their order carries no meaning.
 
 ```json
@@ -128,62 +200,6 @@ Keys are printed in alphabetical order; their order carries no meaning.
     (also for an `int` input), a list of one string for a variadic `pos`, or `null` when
     it has none;
   - `required`, `variadic`, `choices` and `desc` as declared.
-
-## Checking rask.kdl
-
-`rask doctor` checks `rask.kdl` without running anything and reports every problem it
-finds at once:
-
-- **Errors**: every mistake that stops rask from loading the file (see
-  [when mistakes are reported](config.md#errors)), and the
-  mistakes in hooks that are otherwise found only when the hook runs: a call's input
-  values and the `changed` glob.
-- **Warnings**: things that are probably wrong but do not stop anything:
-  - an input that no `arg`, `env`, `if=` or `unless=` uses;
-  - a task or group named like a built-in command, which `rask <name>` does not reach.
-
-Each problem is shown with its place in the file and a code such as `rask::unused_input`:
-
-```console
-$ rask doctor
-rask::unknown_task
-
-  × task `lint` calls unknown task `nope`
-   ╭─[/path/to/project/rask.kdl:7:13]
- 6 │ task fmt { run "cargo fmt" }
- 7 │ task lint { call nope }
-   ·             ─────┬────
-   ·                  ╰── no such task
-   ╰────
-
-rask::unused_input
-
-  ⚠ `mode` is declared but never used
-   ╭─[/path/to/project/rask.kdl:3:3]
- 2 │   flag check
- 3 │   opt mode string default="check"
-   ·   ───────────────┬───────────────
-   ·                  ╰── never used
- 4 │   run "shfmt" { arg "-d" if=check }
-   ╰────
-  help: refer to it with (var)mode, or remove it
-
-1 error, 1 warning
-```
-
-The problems and the closing count go to stderr. When there are none, `no problems found`
-goes to stdout. `rask doctor` does not check that the commands of `run` exist.
-
-## Git hooks
-
-`rask hook install` installs every `hook` in `rask.kdl` into the repository's hooks
-directory (honoring `core.hooksPath` and worktrees). Each installed hook is a short
-script that runs `rask hook run <name>`, so `rask` must be on the `PATH` when git runs
-it. Install refuses to overwrite a hook that rask did not write; `--force` overwrites
-it. Run it again after adding a hook to `rask.kdl`.
-
-`rask hook run <name>` runs a hook by hand, the same way git does. See
-[hook](config.md#hook) for what a hook does.
 
 ## Exit status
 
