@@ -78,7 +78,7 @@ a:hover { text-decoration-thickness: 3px; }
 /* Links off the site's pages (llms.txt, GitHub), drawn as icons. */
 .nav-icons svg { display: block; flex: none; }
 .icon-stroke { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-/* A dropdown of the nav (Guide, Configuration): a button and a popover list of pages. */
+/* A dropdown of the nav (Guide, Reference): a button and a popover list of pages. */
 .nav-group-toggle {
   display: inline-flex; align-items: center; gap: 0.125rem; padding: 0; border: 0;
   font: inherit; color: var(--muted); background: none; cursor: pointer;
@@ -156,13 +156,12 @@ a:hover { text-decoration-thickness: 3px; }
   #site-nav .nav-icons a { display: flex; align-items: center; gap: 0.6rem; }
 }
 main { padding: 1.5rem 0 3rem; }
-/* Pages in a section (Configuration): the section above the title, and the previous and
-   next pages of the section at the end. */
-.breadcrumb { margin: 0 0 -0.75rem; font-size: 0.875rem; color: var(--muted); }
-.pager { display: flex; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.pager a { color: var(--muted); text-decoration: none; }
-.pager a:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); }
-.pager-next { margin-left: auto; }
+/* `toc: true`: the page's sections, as a wrapping row of links under the title. */
+.toc { margin: -0.25rem 0 1.5rem; font-size: 0.9rem; }
+.toc-title { margin: 0 0 0.25rem; font-weight: 800; color: var(--muted); }
+.toc ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; margin: 0; padding: 0; list-style: none; }
+.toc a { color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); }
 h1, h2, h3 { line-height: 1.25; font-weight: 800; }
 strong, th { font-weight: 800; }
 h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }

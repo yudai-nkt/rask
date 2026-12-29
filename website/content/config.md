@@ -2,6 +2,7 @@
 title: Configuration
 description: Every node of rask.kdl — task, group, hook, inputs, run, arg, env, call, changed — and the rules they share.
 weight: 20
+toc: true
 ---
 
 rask reads `rask.kdl` from the current directory or the nearest parent. The file is

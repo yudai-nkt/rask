@@ -2,6 +2,7 @@
 title: Recipes
 description: Tasks for common jobs, by what you want to do, taken from rask's own rask.kdl.
 weight: 40
+toc: true
 ---
 
 These examples come from the `rask.kdl` that rask itself is developed with, trimmed in

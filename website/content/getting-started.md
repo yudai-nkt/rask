@@ -2,6 +2,7 @@
 title: Getting started
 description: Build up the rask.kdl of a small Rust project — tasks, inputs, environment, calls, groups and a git hook — and check it.
 weight: 10
+toc: true
 ---
 
 [Install rask](install.md) first. This page follows one small Rust project and grows its
@@ -192,7 +193,7 @@ hook pre-commit {
 $ rask hook install
 ```
 
-`rask hook install` writes a script into `.git/hooks` that runs `rask hook run
+`rask hook install` writes a script into the repository's hooks directory that runs `rask hook run
 pre-commit`, so `rask` must be on the `PATH` when git runs it. Run it again after adding
 a hook to `rask.kdl`.
 

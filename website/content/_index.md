@@ -26,12 +26,18 @@ cargo fmt --check
 
 ## Documentation
 
-- [Installation](install.md): install rask from crates.io or as a prebuilt binary.
-- [Getting started](getting-started.md): write a first `rask.kdl` and run it.
-- [Configuration](config.md): every node of `rask.kdl`, a page per node.
-- [Command line](cli.md): how to run tasks, global options and exit codes.
-- [Recipes](recipes.md): worked examples.
-- [Why KDL?](why-kdl.md): why rask is configured in KDL, compared with TOML and YAML.
+Guide:
+
+- [Installation](install.md): install rask from a package registry or as a prebuilt binary.
+- [Getting started](getting-started.md): grow the `rask.kdl` of a small project, step by step.
+- [Recipes](recipes.md): tasks for common jobs, by what you want to do.
+
+Reference:
+
+- [Configuration](config.md): every node of `rask.kdl`.
+- [Command line](cli.md): every `rask` command, its options and exit statuses.
+
+And [Why KDL?](why-kdl.md): why rask is configured in KDL, compared with TOML and YAML.
 
 Coding agents can read these pages as Markdown: [llms.txt](llms.txt) lists them, and
 [llms-full.txt](llms-full.txt) has all of them in one file.

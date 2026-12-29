@@ -14,6 +14,11 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 # turns them into page URLs in HTML, and they stay valid in the Markdown copies, which
 # mirror the content tree. A section's copy is its index.md, so link to a section as
 # `config/index.md`, not `config/_index.md`.
+# The `toc: true` list on long pages: their `##` headings only.
+[markup.tableOfContents]
+  startLevel = 2
+  endLevel = 2
+
 [markup.goldmark.renderHooks.link]
   useEmbedded = "always"
 
