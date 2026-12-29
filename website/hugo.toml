@@ -64,55 +64,27 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
 [[menus.main]]
   parent = "guide"
   pageRef = "/install"
-  weight = 5
+  weight = 10
 [[menus.main]]
   parent = "guide"
   pageRef = "/getting-started"
-  weight = 10
+  weight = 20
 [[menus.main]]
   parent = "guide"
   pageRef = "/recipes"
-  weight = 20
-[[menus.main]]
-  parent = "guide"
-  pageRef = "/why-kdl"
   weight = 30
 [[menus.main]]
-  identifier = "config"
-  name = "Configuration"
+  identifier = "reference"
+  name = "Reference"
   weight = 20
 [[menus.main]]
-  parent = "config"
+  parent = "reference"
   pageRef = "/config"
   weight = 10
 [[menus.main]]
-  parent = "config"
-  pageRef = "/config/task"
+  parent = "reference"
+  pageRef = "/cli"
   weight = 20
 [[menus.main]]
-  parent = "config"
-  pageRef = "/config/inputs"
-  weight = 30
-[[menus.main]]
-  parent = "config"
-  pageRef = "/config/run"
-  weight = 40
-[[menus.main]]
-  parent = "config"
-  pageRef = "/config/env"
-  weight = 50
-[[menus.main]]
-  parent = "config"
-  pageRef = "/config/call"
-  weight = 60
-[[menus.main]]
-  parent = "config"
-  pageRef = "/config/group"
-  weight = 70
-[[menus.main]]
-  parent = "config"
-  pageRef = "/config/hook"
-  weight = 80
-[[menus.main]]
-  pageRef = "/cli"
+  pageRef = "/why-kdl"
   weight = 30

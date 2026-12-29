@@ -135,7 +135,7 @@ Keys are printed in alphabetical order; their order carries no meaning.
 finds at once:
 
 - **Errors**: every mistake that stops rask from loading the file (see
-  [when mistakes are reported](config/index.md#when-mistakes-are-reported)), and the
+  [when mistakes are reported](config.md#errors)), and the
   mistakes in hooks that are otherwise found only when the hook runs: a call's input
   values and the `changed` glob.
 - **Warnings**: things that are probably wrong but do not stop anything:
@@ -183,7 +183,7 @@ it. Install refuses to overwrite a hook that rask did not write; `--force` overw
 it. Run it again after adding a hook to `rask.kdl`.
 
 `rask hook run <name>` runs a hook by hand, the same way git does. See
-[hook](config/hook.md) for what a hook does.
+[hook](config.md#hook) for what a hook does.
 
 ## Exit status
 
