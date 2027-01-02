@@ -79,6 +79,10 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
   pageRef = "/recipes"
   weight = 30
 [[menus.main]]
+  parent = "guide"
+  pageRef = "/agents"
+  weight = 40
+[[menus.main]]
   identifier = "reference"
   name = "Reference"
   weight = 20
@@ -90,6 +94,10 @@ disableKinds = ["taxonomy", "term", "rss", "sitemap"]
   parent = "reference"
   pageRef = "/cli"
   weight = 20
+[[menus.main]]
+  parent = "reference"
+  pageRef = "/structured-output"
+  weight = 30
 [[menus.main]]
   pageRef = "/why-kdl"
   weight = 30

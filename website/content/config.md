@@ -40,7 +40,7 @@ A task, run as `rask <name>`, or as `rask <group> <name>` inside a [group](#grou
 
 | Property | Meaning | If omitted |
 |---|---|---|
-| `desc` | Shown in `--help`, in the picker and in the JSON task list. | No description. |
+| `desc` | Shown in `--help`, in the picker and in the [structured output](structured-output.md). | No description. |
 
 | Child | Meaning |
 |---|---|

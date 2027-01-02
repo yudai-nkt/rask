@@ -1,7 +1,7 @@
 ---
 title: Command line
 linkTitle: CLI
-description: The rask commands — rask, rask doctor, rask hook install, rask hook run — their options, the --dry-run output, the JSON task list and exit statuses.
+description: The rask commands — rask, rask doctor, rask hook install, rask hook run — their options, the --dry-run output and exit statuses.
 weight: 30
 ---
 
@@ -48,8 +48,8 @@ Runs a task.
   - in a terminal (stdin and stderr are terminals, and no `--no-interactive`), rask shows
     a picker of the tasks (limited to the group's), then asks for the chosen task's
     inputs;
-  - otherwise it prints the [JSON task list](#json-task-list) on stderr and exits with
-    status 2.
+  - otherwise it prints the [structured output](structured-output.md) on stderr and
+    exits with status 2.
 - When a required input is missing, rask asks for it in a terminal and fails otherwise.
 - Esc or Ctrl-C in the picker or a prompt cancels with exit status 130.
 - A task or group named like a built-in command (`doctor`, `hook`, `help`) is reached
@@ -62,7 +62,7 @@ rask's own options go **before** the task name; after it, they are the task's in
 | Option | Effect |
 |---|---|
 | `--dry-run` | Print the commands the task would run instead of running them; see [dry-run output](#dry-run-output). |
-| `--no-interactive` | Never prompt. With no task, print the task list as JSON. |
+| `--no-interactive` | Never prompt. With no task, print the [structured output](structured-output.md). |
 | `--task <task> [inputs...]` | Run a task whose name matches a built-in command. It takes the rest of the line, so it goes last. |
 | `-h`, `--help` | Print help. |
 | `-V`, `--version` | Print the version. |
@@ -167,48 +167,6 @@ cargo fmt --check
 cargo test --locked
 ```
 
-## JSON task list
-
-Printed on stderr by `rask` with no task outside a terminal, or with `--no-interactive`.
-Keys are printed in alphabetical order; their order carries no meaning.
-
-```json
-{
-  "tasks": [
-    {
-      "desc": "format Rust code",
-      "inputs": [
-        {
-          "choices": [],
-          "cli": "--check",
-          "default": false,
-          "desc": "only check formatting; do not write",
-          "kind": "flag",
-          "name": "check",
-          "required": false,
-          "type": null,
-          "variadic": false
-        }
-      ],
-      "invocation": "rask fmt rust",
-      "name": "fmt rust"
-    }
-  ]
-}
-```
-
-- `name`: the task as typed after `rask` (`fmt rust` for task `rust` in group `fmt`).
-- `invocation`: the command that runs it; it uses `rask --task` when the name matches a
-  built-in command.
-- `inputs`, in declaration order:
-  - `kind`: `flag`, `opt` or `pos`;
-  - `cli`: how the input is written (`--check`, `--config <config>`, `<paths>...`);
-  - `type`: `string`, `int`, or `null` for a flag;
-  - `default`: `false` for a flag; for an `opt` or `pos`, its default value as a string
-    (also for an `int` input), a list of one string for a variadic `pos`, or `null` when
-    it has none;
-  - `required`, `variadic`, `choices` and `desc` as declared.
-
 ## Exit status
 
 | Status | Meaning |
@@ -216,5 +174,5 @@ Keys are printed in alphabetical order; their order carries no meaning.
 | `0` | The task succeeded, or `--dry-run` / `--help` printed its output. `rask doctor`: no errors (warnings may have been printed). |
 | the command's status | A command of the task failed; rask stops there and exits with that command's status. |
 | `1` | `rask hook run`: at least one task of the hook failed. `rask doctor`: at least one error was found. |
-| `2` | rask could not run the task: no `rask.kdl`, an error in it, an unknown task or group, a wrong or missing input. Also `rask` with no task outside a terminal (after printing the JSON task list). |
+| `2` | rask could not run the task: no `rask.kdl`, an error in it, an unknown task or group, a wrong or missing input. Also `rask` with no task outside a terminal (after printing the [structured output](structured-output.md)). |
 | `130` | The picker or an input prompt was cancelled. |

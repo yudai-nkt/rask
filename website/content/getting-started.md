@@ -203,10 +203,11 @@ Reference: [hook](config.md#hook), [changed](config.md#changed),
 
 `rask` alone, in a terminal, lets you pick a task and asks for its inputs; `rask fmt`
 does the same for the group's tasks. Elsewhere, in a script or an agent's shell, it
-prints the task list as JSON on stderr and exits with status 2, so a caller can learn
-what tasks exist and how to run them.
+prints the task list as structured output on stderr and exits with status 2, so a caller
+can learn what tasks exist and how to run them. [Coding agents](agents.md) shows how an
+agent uses it.
 
-Reference: [rask](cli.md#rask), [JSON task list](cli.md#json-task-list).
+Reference: [rask](cli.md#rask), [structured output](structured-output.md).
 
 ## Checking the file
 
