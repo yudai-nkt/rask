@@ -10,8 +10,8 @@ A task runner you'll want to cuddle.
   switch and fill in the words of its commands.
 - **Interactive when you forget.** Run `rask` alone in a terminal to pick a task from a
   list; it asks for any input the task needs.
-- **Tuned for coding agents.** Outside a terminal, rask never prompts: it prints the task
-  list as JSON and fails at once on a missing input.
+- **Tuned for coding agents.** Outside a terminal, rask never prompts: it describes its
+  tasks in structured output and fails at once on a missing input.
 
 ## Example
 
@@ -22,7 +22,7 @@ task fmt desc="format Rust code" {
   flag check desc="only check formatting; do not write"
 
   run "cargo fmt" {
-    arg "--check" if=check
+    arg --check if=check
   }
 }
 ```

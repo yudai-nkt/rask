@@ -1,13 +1,13 @@
 ---
 title: Recipes
-description: Worked examples taken from rask's own rask.kdl — formatter and linter groups, a check task, a pre-commit hook.
+description: Tasks for common jobs, by what you want to do, taken from rask's own rask.kdl.
 weight: 40
 ---
 
 These examples come from the `rask.kdl` that rask itself is developed with, trimmed in
 places.
 
-## Formatters with a check mode
+## Run a formatter in check mode
 
 Most formatters write files by default and have a separate mode that only reports. A
 `check` flag covers both, and grouping the formatters gives `rask fmt rust` and
@@ -19,7 +19,7 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "cargo fmt" {
-      arg "--check" if=check
+      arg --check if=check
     }
   }
 
@@ -27,9 +27,9 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "shfmt --indent 2" {
-      arg "--diff" if=check
-      arg "--write" unless=check
-      arg "scripts"
+      arg --diff if=check
+      arg --write unless=check
+      arg scripts
     }
   }
 }
@@ -45,7 +45,9 @@ $ rask --dry-run fmt sh --check
 shfmt --indent 2 --diff scripts
 ```
 
-## Linters
+Reference: [group](config.md#group), [flag](config.md#flag), [arg](config.md#arg), [conditions](config.md#conditions).
+
+## Group a few linters
 
 Tasks without inputs are one line of `run`. Shell globs work, because the command is run
 by `sh`.
@@ -62,7 +64,9 @@ group lint desc="run linters" {
 }
 ```
 
-## An optional filter
+Reference: [group](config.md#group), [run](config.md#run).
+
+## Pass an argument only when it is given
 
 `default=#null` makes the `pos` optional, and the `arg` that uses it disappears when it is
 left out:
@@ -80,7 +84,9 @@ task test desc="run tests" {
 `rask test` runs `cargo test --locked`; `rask test parse` runs
 `cargo test --locked parse`.
 
-## One task for every check
+Reference: [pos](config.md#pos), [left-out values](config.md#left-out-values).
+
+## Run every check with one task
 
 `call` runs other tasks as steps, with their inputs given as properties. From a
 top-level task, a task in a group is named `group.task`.
@@ -98,7 +104,9 @@ task check desc="run all checks" {
 `rask check` stops at the first check that fails. `rask --dry-run check` lists every
 command it would run.
 
-## A pre-commit hook
+Reference: [call](config.md#call), [dry-run output](cli.md#dry-run-output).
+
+## Run checks before each commit
 
 The same checks, run in parallel before each commit, and only when Rust or shell files
 are staged:
@@ -117,7 +125,9 @@ hook pre-commit parallel=#true {
 $ rask hook install
 ```
 
-## A token from another tool
+Reference: [hook](config.md#hook), [changed](config.md#changed), [rask hook install](cli.md#rask-hook-install).
+
+## Get a token from another tool
 
 `env ... default=(cmd)"..."` fills a variable from a command only when it is not already
 set, so CI can provide the token while a local run asks `gh`:
@@ -128,12 +138,14 @@ task pin desc="pin GitHub Actions by full commit SHA" {
   env GITHUB_TOKEN default=(cmd)"gh auth token"
 
   run "pinact run" {
-    arg "--check" "--verify-comment" if=check
+    arg --check --verify-comment if=check
   }
 }
 ```
 
-## Tasks that take a value
+Reference: [env](config.md#env), [values](config.md#values).
+
+## Require a value
 
 A required `pos` is prompted for in a terminal, and is an error elsewhere:
 
@@ -150,3 +162,5 @@ task dist desc="build a release archive for a target into dist/" {
 ```console
 $ rask dist aarch64-apple-darwin
 ```
+
+Reference: [pos](config.md#pos), [left-out values](config.md#left-out-values).

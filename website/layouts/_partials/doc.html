@@ -1,23 +1,17 @@
-{{- /* A documentation page: in the Configuration section, with a breadcrumb and links to the
-   previous and next pages of the section. */ -}}
-{{- $section := "" }}
-{{- with .FirstSection }}{{ if not .IsHome }}{{ $section = . }}{{ end }}{{ end }}
-{{- with $section }}{{ if ne . $ }}
-<p class="breadcrumb"><a href="{{ .RelPermalink }}">{{ .Title }}</a> <span aria-hidden="true">›</span> {{ $.LinkTitle }}</p>
-{{- end }}{{ end }}
+{{- /* A documentation page: the title, the list of its sections, and the content. The list is a
+   column beside the content on wide screens, and on narrow screens a popover opened from a bar
+   under the header; see style.css. */ -}}
+<div class="doc">
+<button class="toc-toggle" type="button" popovertarget="toc">
+  <svg class="icon-stroke toc-toggle-list" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6.5h10M9 12h10M9 17.5h10M5 6.5h.01M5 12h.01M5 17.5h.01"/></svg>
+  On this page<svg class="icon-stroke toc-toggle-chevron" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M10 7l5 5-5 5"/></svg>
+</button>
 <h1>{{ .Title }}</h1>
-{{ .Content }}
-{{- with $section }}
-{{- $pages := slice . | append .Pages.ByWeight }}
-{{- $prev := false }}{{ $next := false }}
-{{- range $i, $p := $pages }}
-  {{- if eq $p $ }}
-    {{- if gt $i 0 }}{{ $prev = index $pages (sub $i 1) }}{{ end }}
-    {{- if lt (add $i 1) (len $pages) }}{{ $next = index $pages (add $i 1) }}{{ end }}
-  {{- end }}
-{{- end }}
-<nav class="pager" aria-label="{{ .Title }} pages">
-  {{- with $prev }}<a class="pager-prev" href="{{ .RelPermalink }}" rel="prev"><span aria-hidden="true">‹</span> {{ .LinkTitle }}</a>{{ end }}
-  {{- with $next }}<a class="pager-next" href="{{ .RelPermalink }}" rel="next">{{ .LinkTitle }} <span aria-hidden="true">›</span></a>{{ end }}
+<nav class="toc" id="toc" popover aria-label="On this page">
+  <p class="toc-title">On this page</p>
+  {{ .TableOfContents }}
 </nav>
-{{- end }}
+<div class="doc-body">
+{{ .Content }}
+</div>
+</div>

@@ -39,6 +39,11 @@
   --bg: #ffffff;
   --code-bg: #f6f8f6;
   --border: #dfe4e0;
+  /* The width of the text, and of the column of a page's sections beside it on wide screens. */
+  --measure: 40rem;
+  --toc-width: 12rem;
+  --toc-gap: 4rem;
+  --page-padding: 1.25rem;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -54,8 +59,8 @@
 html { font-size: 100%; scrollbar-gutter: stable; }
 body {
   margin: 0 auto;
-  padding: 0 1.25rem;
-  max-width: 48rem;
+  padding: 0 var(--page-padding);
+  max-width: calc(var(--measure) + 2 * var(--page-padding));
   font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
   line-height: 1.65;
   color: var(--fg);
@@ -78,7 +83,7 @@ a:hover { text-decoration-thickness: 3px; }
 /* Links off the site's pages (llms.txt, GitHub), drawn as icons. */
 .nav-icons svg { display: block; flex: none; }
 .icon-stroke { fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; }
-/* A dropdown of the nav (Guide, Configuration): a button and a popover list of pages. */
+/* A dropdown of the nav (Guide, Reference): a button and a popover list of pages. */
 .nav-group-toggle {
   display: inline-flex; align-items: center; gap: 0.125rem; padding: 0; border: 0;
   font: inherit; color: var(--muted); background: none; cursor: pointer;
@@ -156,13 +161,63 @@ a:hover { text-decoration-thickness: 3px; }
   #site-nav .nav-icons a { display: flex; align-items: center; gap: 0.6rem; }
 }
 main { padding: 1.5rem 0 3rem; }
-/* Pages in a section (Configuration): the section above the title, and the previous and
-   next pages of the section at the end. */
-.breadcrumb { margin: 0 0 -0.75rem; font-size: 0.875rem; color: var(--muted); }
-.pager { display: flex; gap: 1rem; margin-top: 3rem; padding-top: 1rem; border-top: 1px solid var(--border); }
-.pager a { color: var(--muted); text-decoration: none; }
-.pager a:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); }
-.pager-next { margin-left: auto; }
+/* A documentation page's sections (no script). On narrow screens a bar under the header that
+   stays in view opens them as a popover; on wide screens the popover is reset to a column beside
+   the content that stays in view. Where `scroll-target-group` is supported, the section in view
+   is marked (`:target-current`). */
+.toc { font-size: 0.9rem; line-height: 1.5; }
+.toc-title { margin: 0 0 0.25rem; font-weight: 800; color: var(--fg); }
+.toc ul { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; scroll-target-group: auto; }
+.toc a { display: block; color: var(--muted); text-decoration: none; }
+.toc a:hover { color: var(--fg); text-decoration: underline; text-decoration-color: var(--accent); }
+.toc a:target-current { color: var(--fg); font-weight: 800; }
+@media (width < 60rem) {
+  .toc-toggle {
+    position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 0.25rem;
+    width: 100%; margin: -1.5rem 0 0; padding: 0.6rem 0;
+    border: 0; border-bottom: 1px solid var(--border);
+    font: inherit; font-size: 0.9rem; font-weight: 800; color: var(--fg); background: var(--bg);
+    cursor: pointer; anchor-name: --toc-toggle;
+  }
+  .toc-toggle .toc-toggle-list { margin-right: 0.25rem; color: var(--muted); }
+  .toc-toggle-chevron { transition: rotate 0.15s; }
+  .doc:has(.toc:popover-open) .toc-toggle-chevron { rotate: 90deg; }
+  .toc {
+    /* Without anchor positioning, fall back to the top of the screen. */
+    inset: 2.75rem var(--page-padding) auto; margin: 0;
+    max-height: 60dvh; overflow-y: auto; padding: 0.375rem 0;
+    border: 1px solid var(--border); border-radius: 8px;
+    color: var(--fg); background: var(--bg); box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+  }
+  @supports (anchor-name: --a) {
+    .toc { position-anchor: --toc-toggle; top: anchor(bottom); margin-top: 0.25rem; }
+  }
+  .toc-title { display: none; }
+  .toc a { padding: 0.4rem 1rem; }
+  /* Headings reached from the list are not hidden under the bar. */
+  .doc-body :is(h2, h3) { scroll-margin-top: 3.5rem; }
+}
+@media (width >= 60rem) {
+  body { max-width: calc(var(--measure) + var(--toc-gap) + var(--toc-width) + 2 * var(--page-padding)); }
+  /* The home page keeps the width of a documentation page's content. */
+  main:has(> .hero) { max-width: var(--measure); margin-inline: auto; }
+  .doc {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--toc-width); grid-template-rows: auto 1fr;
+    column-gap: var(--toc-gap);
+  }
+  .toc-toggle { display: none; }
+  .doc > h1 { grid-column: 1; }
+  .doc-body { grid-column: 1; }
+  .toc[popover] {
+    grid-column: 2; grid-row: 1 / span 2; align-self: start;
+    display: block; position: sticky; inset: auto; top: 1.5rem; width: auto; height: auto;
+    max-height: calc(100dvh - 3rem); overflow-y: auto;
+    margin: 0; padding: 0.5rem 0 0; border: 0; color: inherit; background: none;
+  }
+  .toc ul { border-left: 1px solid var(--border); }
+  .toc a { margin-left: -1px; padding: 0.3rem 0 0.3rem 0.75rem; border-left: 2px solid transparent; }
+  .toc a:target-current { border-left-color: var(--accent); }
+}
 h1, h2, h3 { line-height: 1.25; font-weight: 800; }
 strong, th { font-weight: 800; }
 h2 { margin-top: 2.5rem; padding-top: 0.5rem; border-top: 1px solid var(--border); }
