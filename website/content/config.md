@@ -358,7 +358,8 @@ is not given:
 
 - Mistakes in the file — an unknown node, a reference to an undeclared input, a call to
   a task that does not exist — are reported when rask loads it, before anything runs,
-  with their location in the file. Every mistake is reported at once.
+  with their location in the file. Every mistake is reported at once, except when the
+  file is not valid KDL: then only its syntax errors are reported.
 - The exceptions are in hooks: the input values of a hook's calls and the `changed` glob
   are checked when the hook runs.
 - [`rask doctor`](cli.md#rask-doctor) reports all of these, the hook ones included,

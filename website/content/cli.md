@@ -73,19 +73,27 @@ rask's own options go **before** the task name; after it, they are the task's in
 rask doctor
 ```
 
-Checks `rask.kdl` without running anything and reports every problem at once.
+Checks `rask.kdl` without running anything.
 
-- **Errors**: every mistake that stops rask from loading the file (see
-  [errors](config.md#errors)), and the mistakes in hooks that are otherwise found only
-  when the hook runs: a call's input values and the `changed` glob.
-- **Warnings**: things that are probably wrong but do not stop anything:
-  - an input that no `arg`, `env`, `if=` or `unless=` uses;
-  - a task or group named like a built-in command, which `rask <name>` does not reach.
-- Each problem is shown with its place in the file and a code such as
-  `rask::unused_input`.
-- The problems and the closing count go to stderr. When there are none,
-  `no problems found` goes to stdout.
-- It does not check that the commands of `run` exist.
+| Kind | What |
+|---|---|
+| Syntax error | The file is not valid KDL. Reported alone, before anything else is checked. |
+| Error | A mistake that stops a task or a hook from running; see [errors](config.md#errors). |
+| Warning | Something that is probably wrong but stops nothing. |
+
+A file with a mistake and an unused input:
+
+```kdl
+task sh {
+  flag check
+  opt mode string default="check"
+  run "shfmt" { arg -d if=check }
+}
+task fmt { run "cargo fmt" }
+task lint { call nope }
+```
+
+`rask doctor` prints:
 
 ```text
 rask::unknown_task
