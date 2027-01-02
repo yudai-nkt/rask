@@ -4,13 +4,14 @@ description: Install rask from a package registry or as a prebuilt binary.
 weight: 5
 ---
 
-rask is published under the following names. Every package installs the `rask` binary.
+rask is published via the following registries. Every package installs the `rask` binary.
 
-| Registry | Package |
-| --- | --- |
-| [crates.io](https://crates.io/crates/rask-cli) | `rask-cli` |
-| [PyPI](https://pypi.org/project/rask-cli/) | `rask-cli` |
-| [npm](https://www.npmjs.com/package/@yudai-nkt/rask-cli) | `@yudai-nkt/rask-cli` |
+| Registry | Name | URL |
+| --- | --- | --- |
+| crates.io | `rask-cli` | https://crates.io/crates/rask-cli |
+| PyPI | `rask-cli` | https://pypi.org/project/rask-cli |
+| npm | `@yudai-nkt/rask-cli` | https://www.npmjs.com/package/@yudai-nkt/rask-cli |
+
 
 ## Prebuilt binaries
 
