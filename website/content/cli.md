@@ -3,7 +3,6 @@ title: Command line
 linkTitle: CLI
 description: The rask commands — rask, rask doctor, rask hook install, rask hook run — their options, the --dry-run output, the JSON task list and exit statuses.
 weight: 30
-toc: true
 ---
 
 ```text

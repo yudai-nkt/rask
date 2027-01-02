@@ -2,7 +2,6 @@
 title: Getting started
 description: Build up the rask.kdl of a small Rust project — tasks, inputs, environment, calls, groups and a git hook — and check it.
 weight: 10
-toc: true
 ---
 
 [Install rask](install.md) first. This page follows one small Rust project and grows its
