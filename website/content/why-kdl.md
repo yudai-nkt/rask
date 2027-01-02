@@ -39,7 +39,7 @@ lets each of those be one node, so the file reads top to bottom as what will run
   depend on order. KDL children are ordered and may repeat, so several `run` and `call`
   steps, or several `arg` words, are written one after another.
 - **Arguments and properties are different things.** The value of a node goes in
-  arguments (`arg "--diff"`); what modifies it goes in properties (`if=check`).
+  arguments (`arg --diff`); what modifies it goes in properties (`if=check`).
 - **References are values, not string syntax.** `(var)paths` is a value annotated as a
   reference to an input. There is no `${...}` to escape, and rask can check every
   reference when it loads the file.
@@ -65,8 +65,8 @@ task fmt desc="format shell scripts" {
   pos paths string variadic=#true default="scripts" desc="files to format"
 
   run "shfmt" {
-    arg "--diff" if=check
-    arg "--write" unless=check
+    arg --diff if=check
+    arg --write unless=check
     arg (var)paths
   }
 }
@@ -155,7 +155,7 @@ What the comparison shows:
 - **Where a step starts.** In KDL every step is one line that starts with `run` or
   `call`. In TOML each step is a `[[tasks.<name>.steps]]` header whose kind is found in
   the keys below it; in YAML it is a `-` whose kind is the first key.
-- **The command line.** `run "shfmt" { arg "--diff" if=check ... }` keeps a command and
+- **The command line.** `run "shfmt" { arg --diff if=check ... }` keeps a command and
   its words together, in order. TOML and YAML need a separate `words` list of small maps.
 - **Keeping the shape in your head.** TOML repeats the full path
   (`tasks.fmt.steps`) for every entry; YAML depends on getting each indentation level

@@ -19,7 +19,7 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "cargo fmt" {
-      arg "--check" if=check
+      arg --check if=check
     }
   }
 
@@ -27,9 +27,9 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "shfmt --indent 2" {
-      arg "--diff" if=check
-      arg "--write" unless=check
-      arg "scripts"
+      arg --diff if=check
+      arg --write unless=check
+      arg scripts
     }
   }
 }
@@ -138,7 +138,7 @@ task pin desc="pin GitHub Actions by full commit SHA" {
   env GITHUB_TOKEN default=(cmd)"gh auth token"
 
   run "pinact run" {
-    arg "--check" "--verify-comment" if=check
+    arg --check --verify-comment if=check
   }
 }
 ```

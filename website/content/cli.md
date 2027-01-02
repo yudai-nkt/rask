@@ -106,7 +106,7 @@ rask::unused_input
  3 │   opt mode string default="check"
    ·   ───────────────┬───────────────
    ·                  ╰── never used
- 4 │   run "shfmt" { arg "-d" if=check }
+ 4 │   run "shfmt" { arg -d if=check }
    ╰────
   help: refer to it with (var)mode, or remove it
 

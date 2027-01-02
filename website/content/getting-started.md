@@ -40,7 +40,7 @@ task test desc="run tests" {
   pos filter string default=#null desc="only run tests whose name contains this"
 
   run "cargo test" {
-    arg "--release" if=release
+    arg --release if=release
     arg (var)filter
   }
 }
@@ -50,12 +50,12 @@ task test desc="run tests" {
 $ rask test --release parse
 ```
 
-- `flag release` becomes `--release`. It is never a value: `arg "--release" if=release`
+- `flag release` becomes `--release`. It is never a value: `arg --release if=release`
   adds the word only when the flag is set. For a behaviour that is on by default, name the
   flag for turning it off, such as `flag no-cache`.
 - `pos filter` is a positional value. `default=#null` makes it optional with no value,
   and an `arg` that refers to it with `(var)` is dropped when it is left out. The same
-  works for an `opt`: `opt config string default=#null` with `arg "--config" (var)config`
+  works for an `opt`: `opt config string default=#null` with `arg --config (var)config`
   passes `--config <path>` only when it is given.
 - Each `arg` appends to the command in written order.
 
@@ -96,7 +96,7 @@ task test desc="run tests" {
   env RUST_LOG (var)log
 
   run "cargo test" {
-    arg "--release" if=release
+    arg --release if=release
     arg (var)filter
   }
 }
@@ -139,7 +139,7 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "cargo fmt" {
-      arg "--check" if=check
+      arg --check if=check
     }
   }
 
@@ -147,7 +147,7 @@ group fmt desc="format code" {
     flag check desc="only check formatting; do not write"
 
     run "taplo fmt" {
-      arg "--check" if=check
+      arg --check if=check
     }
   }
 }
